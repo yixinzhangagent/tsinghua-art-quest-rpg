@@ -1856,6 +1856,52 @@
     return `${Math.round(Number(val))}${unit}`;
   }
 
+  function buildSliderSpectrumGradient(ctrl) {
+    const key = `${ctrl.id || ''} ${ctrl.label || ''}`.toLowerCase();
+    if (key.indexOf('hue') !== -1 || key.indexOf('色温') !== -1 || key.indexOf('色相') !== -1) {
+      return 'linear-gradient(90deg, #C76F5C 0%, #D99B5E 16%, #CFB985 30%, #8CA297 56%, #7496AC 78%, #5D7E9D 100%)';
+    }
+    if (key.indexOf('sat') !== -1 || key.indexOf('柔和') !== -1 || key.indexOf('饱和') !== -1 || key.indexOf('鲜度') !== -1) {
+      return 'linear-gradient(90deg, #B8B2AA 0%, #C6B19A 28%, #D19E67 56%, #E3783A 84%, #EA5440 100%)';
+    }
+    if (key.indexOf('light') !== -1 || key.indexOf('明度') !== -1) {
+      return 'linear-gradient(90deg, #3D3840 0%, #7C737E 42%, #C9C1B8 78%, #FAF7F1 100%)';
+    }
+    return 'linear-gradient(90deg, #D9CFC2 0%, #B8ACA0 50%, #8E7F9C 100%)';
+  }
+
+  function findRangeRule(cfg, controlId) {
+    const ranges = (cfg && cfg.targetRule && cfg.targetRule.ranges) || [];
+    for (let i = 0; i < ranges.length; i += 1) {
+      if (ranges[i].controlId === controlId) {
+        return ranges[i];
+      }
+    }
+    return null;
+  }
+
+  function getSliderStateLabel(ctrl, rangeRule, val) {
+    if (!rangeRule) {
+      return { ok: false, text: '' };
+    }
+    const v = Number(val);
+    const hasMin = Number.isFinite(Number(rangeRule.min));
+    const hasMax = Number.isFinite(Number(rangeRule.max));
+    if (hasMin && v < Number(rangeRule.min)) {
+      const id = String(ctrl.id || '').toLowerCase();
+      if (id.indexOf('hue') !== -1) return { ok: false, text: '偏红' };
+      if (id.indexOf('sat') !== -1) return { ok: false, text: '太灰' };
+      return { ok: false, text: '偏低' };
+    }
+    if (hasMax && v > Number(rangeRule.max)) {
+      const id = String(ctrl.id || '').toLowerCase();
+      if (id.indexOf('hue') !== -1) return { ok: false, text: '偏冷' };
+      if (id.indexOf('sat') !== -1) return { ok: false, text: '过艳' };
+      return { ok: false, text: '偏高' };
+    }
+    return { ok: true, text: '✓ 恰当' };
+  }
+
   function mount(containerEl, level, state, callbacks) {
     if (!containerEl) {
       throw new Error('BattleStage.mount 缺少 containerEl');
@@ -1901,14 +1947,43 @@
       }
     }
 
-    // 1. 滑块调色（input 时绝不销毁 input 元素，避免丢焦点）
+    // 1. 滑块调色（光谱轨道 + 甜点区间带 + input 时绝不销毁 input 元素，避免丢焦点）
     if (level.mechanicType === 'color_tuner') {
       const sliderRefs = new Map();
       const slidersBox = document.createElement('div');
       slidersBox.className = 'bs-sliders';
 
+      let coachEl = null;
+      if (level.id === 1) {
+        coachEl = document.createElement('div');
+        coachEl.className = 'bs-l1-coach';
+        coachEl.textContent = '👆 向左拖动第1条融冰，再将第2条调至柔金区间';
+        slidersBox.appendChild(coachEl);
+      }
+
+      const updateSweetBandsVisibility = function () {
+        const reveal = level.id === 1 || Boolean(curState.showHints || curState.hintsUsed > 0 || curState.hintLevel > 0);
+        sliderRefs.forEach(function (ref) {
+          if (ref.bandEl) {
+            ref.bandEl.classList.toggle('is-highlighted', reveal);
+          }
+        });
+      };
+
+      const syncSliderVisualState = function (ref, val) {
+        const status = getSliderStateLabel(ref.ctrl, ref.rangeRule, val);
+        ref.valSpan.textContent = formatControlValue(ref.ctrl, val);
+        if (ref.stateSpan) {
+          ref.stateSpan.textContent = status.text;
+          ref.stateSpan.classList.toggle('is-ok', status.ok);
+          ref.stateSpan.hidden = !status.text;
+        }
+        ref.row.classList.toggle('is-in-zone', status.ok);
+      };
+
       for (let i = 0; i < cfg.controls.length; i += 1) {
         const ctrl = cfg.controls[i];
+        const rangeRule = findRangeRule(cfg, ctrl.id);
         const row = document.createElement('div');
         row.className = 'bs-slider-row';
 
@@ -1917,46 +1992,80 @@
         const label = document.createElement('label');
         label.htmlFor = `bs-range-${level.id}-${ctrl.id}`;
         label.textContent = ctrl.label;
+        const headRight = document.createElement('div');
+        headRight.className = 'bs-slider-right';
+        const stateSpan = document.createElement('span');
+        stateSpan.className = 'bs-slider-state';
         const valSpan = document.createElement('span');
         valSpan.className = 'bs-slider-val';
         const initVal = Number.isFinite(Number(attempt.values[ctrl.id])) ? Number(attempt.values[ctrl.id]) : ctrl.initial;
-        valSpan.textContent = formatControlValue(ctrl, initVal);
+        headRight.appendChild(stateSpan);
+        headRight.appendChild(valSpan);
         header.appendChild(label);
-        header.appendChild(valSpan);
+        header.appendChild(headRight);
+
+        const trackWrap = document.createElement('div');
+        trackWrap.className = 'bs-track-wrap';
+
+        let bandEl = null;
+        if (rangeRule && Number.isFinite(Number(rangeRule.min)) && Number.isFinite(Number(rangeRule.max))) {
+          const span = Math.max(1, ctrl.max - ctrl.min);
+          const leftPct = clamp(((Number(rangeRule.min) - ctrl.min) / span) * 100, 0, 100);
+          const rightPct = clamp(((Number(rangeRule.max) - ctrl.min) / span) * 100, leftPct, 100);
+          bandEl = document.createElement('span');
+          bandEl.className = 'bs-sweet-band';
+          bandEl.style.left = `${fmt(leftPct, 1)}%`;
+          bandEl.style.width = `${fmt(Math.max(4, rightPct - leftPct), 1)}%`;
+          bandEl.setAttribute('aria-hidden', 'true');
+          trackWrap.appendChild(bandEl);
+        }
 
         const input = document.createElement('input');
         input.type = 'range';
         input.id = label.htmlFor;
         input.className = 'bs-range rpg-touch';
+        input.style.background = buildSliderSpectrumGradient(ctrl);
         input.min = String(ctrl.min);
         input.max = String(ctrl.max);
         input.step = String(ctrl.step || 1);
         input.value = String(initVal);
+        trackWrap.appendChild(input);
+
+        const ref = { row: row, input: input, valSpan: valSpan, stateSpan: stateSpan, bandEl: bandEl, ctrl: ctrl, rangeRule: rangeRule };
+        syncSliderVisualState(ref, initVal);
 
         input.addEventListener('input', function () {
+          if (coachEl) {
+            coachEl.hidden = true;
+          }
           attempt.values[ctrl.id] = Number(input.value);
-          valSpan.textContent = formatControlValue(ctrl, input.value);
+          syncSliderVisualState(ref, input.value);
           playSfx('playSliderTick');
           updateStageOnly();
           emitChange('slider');
         });
 
-        sliderRefs.set(ctrl.id, { input: input, valSpan: valSpan, ctrl: ctrl });
+        sliderRefs.set(ctrl.id, ref);
         row.appendChild(header);
-        row.appendChild(input);
+        row.appendChild(trackWrap);
         slidersBox.appendChild(row);
       }
+
+      updateSweetBandsVisibility();
 
       const quickBar = document.createElement('div');
       quickBar.className = 'bs-quick-bar';
 
       const applyPresetValues = function (presetObj, source) {
+        if (coachEl) {
+          coachEl.hidden = true;
+        }
         sliderRefs.forEach(function (ref, cid) {
           const nextVal = Number(presetObj[cid]);
           if (Number.isFinite(nextVal)) {
             attempt.values[cid] = clamp(nextVal, ref.ctrl.min, ref.ctrl.max);
             ref.input.value = String(attempt.values[cid]);
-            ref.valSpan.textContent = formatControlValue(ref.ctrl, attempt.values[cid]);
+            syncSliderVisualState(ref, attempt.values[cid]);
           }
         });
         playSfx('playTap');
@@ -1967,7 +2076,7 @@
       const failBtn = document.createElement('button');
       failBtn.type = 'button';
       failBtn.className = 'bs-pill-btn rpg-touch';
-      failBtn.textContent = '看反例';
+      failBtn.textContent = level.id === 1 ? '⚡ 看刺眼反例' : '看反例';
       failBtn.addEventListener('click', function () {
         applyPresetValues(cfg.sampleFailValues || {}, 'counter_example');
       });
@@ -1975,7 +2084,7 @@
       const resetBtn = document.createElement('button');
       resetBtn.type = 'button';
       resetBtn.className = 'bs-pill-btn rpg-touch';
-      resetBtn.textContent = '重置';
+      resetBtn.textContent = '↺ 重置初态';
       resetBtn.addEventListener('click', function () {
         applyPresetValues(getInitialAttempt(level).values, 'reset');
       });
@@ -1995,10 +2104,11 @@
               if (Number.isFinite(nv)) {
                 attempt.values[cid] = nv;
                 ref.input.value = String(nv);
-                ref.valSpan.textContent = formatControlValue(ref.ctrl, nv);
+                syncSliderVisualState(ref, nv);
               }
             });
           }
+          updateSweetBandsVisibility();
           updateStageOnly();
         },
         destroy: function () {
