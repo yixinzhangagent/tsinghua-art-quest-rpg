@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F3EFE8" />
+  <title>我的清华美术学院闯关学习 · 打怪升级莫兰迪画室版</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="rpg-shell">
+    <!-- 顶部超紧凑常驻 RPG 状态栏（≤58px） -->
+    <header class="rpg-topbar" role="banner">
+      <div class="topbar-left">
+        <span class="rank-pill" id="hud-rank-badge">小白</span>
+        <div class="exp-mini" aria-label="经验进度">
+          <div class="exp-mini-text" id="hud-exp-text">EXP 0</div>
+          <div class="exp-mini-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="exp-mini-fill" id="hud-exp-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="coin-pill" id="hud-coins" aria-label="虚拟游戏金币">🪙 0</span>
+        <button
+          type="button"
+          class="icon-btn rpg-touch"
+          id="btn-sound-toggle"
+          aria-pressed="true"
+          aria-label="切换音效开关"
+          title="音效开关"
+        >🔊</button>
+        <button
+          type="button"
+          class="ghost-mini-btn rpg-touch"
+          id="btn-open-disclaimer"
+          aria-label="查看虚拟声明"
+        >声明</button>
+      </div>
+    </header>
+
+    <!-- 主大厅视图（4 大底部导航标签页） -->
+    <main class="rpg-main" id="view-hub">
+      <!-- Tab 1: 美院闯关 -->
+      <section class="tab-panel is-active" id="tab-campus" data-tab-panel="campus" aria-label="美院闯关">
+        <div class="hero-gate-card">
+          <div class="gate-svg-frame" id="campus-gate-hero"></div>
+          <div class="hero-gate-meta">
+            <div class="hero-stats-strip" id="campus-stats-strip"></div>
+            <button type="button" class="primary-cta rpg-touch" id="btn-continue-battle">
+              ⚔️ 首战：破冰第 1 关
+            </button>
+          </div>
+        </div>
+
+        <div class="phase-segment" id="phase-tabs" role="tablist" aria-label="选择闯关期数"></div>
+        <div class="level-list" id="level-list" aria-label="本阶段关卡怪兽列表"></div>
+      </section>
+
+      <!-- Tab 2: 图谱副本 -->
+      <section class="tab-panel" id="tab-atlas" data-tab-panel="atlas" aria-label="图谱副本" hidden>
+        <div class="card atlas-card">
+          <div class="card-head-row">
+            <h2 class="section-title">美育知识星图</h2>
+            <span class="meta-chip" id="atlas-progress-pill">0 / 17</span>
+          </div>
+          <div class="atlas-domain-badges" id="atlas-domain-badges"></div>
+          <div class="atlas-svg-wrap" id="atlas-svg-wrap"></div>
+          <div class="atlas-node-pills" id="atlas-node-pills" aria-label="快捷点选知识节点"></div>
+          <div class="atlas-detail-card" id="atlas-node-detail"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h2 class="section-title">破盾秘境副本</h2>
+            <span class="meta-chip is-sage">无限刷怪</span>
+          </div>
+          <p class="notice-strip" id="classmate-disclaimer"></p>
+          <div class="classmate-row" id="classmate-cards"></div>
+          <div class="dungeon-list" id="dungeon-list"></div>
+        </div>
+
+        <div class="card">
+          <details class="studio-details">
+            <summary class="studio-summary">
+              <span>已核实院史档案（公开出处）</span>
+              <span class="meta-chip is-blue">4 条</span>
+            </summary>
+            <p class="notice-strip" id="history-note"></p>
+            <div class="history-list" id="history-list"></div>
+          </details>
+        </div>
+      </section>
+
+      <!-- Tab 3: 任务排行 -->
+      <section class="tab-panel" id="tab-rank" data-tab-panel="rank" aria-label="任务排行" hidden>
+        <div class="card">
+          <div class="card-head-row">
+            <h2 class="section-title">画室悬赏任务</h2>
+            <span class="meta-chip is-gold">10 项任务</span>
+          </div>
+          <div class="quest-list" id="quest-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h2 class="section-title">离线演练排行榜</h2>
+            <span class="meta-chip is-purple">单机透明规则</span>
+          </div>
+          <p class="notice-strip" id="ranking-disclaimer"></p>
+          <div class="score-breakdown" id="score-breakdown"></div>
+          <div class="leaderboard-list" id="leaderboard-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h2 class="section-title">毕业兑币与证书画框</h2>
+            <span class="meta-chip is-rose">虚拟装扮</span>
+          </div>
+          <p class="notice-strip" id="coin-disclaimer"></p>
+          <div class="exchange-box" id="postgrad-exchange-box"></div>
+          <h3 class="sub-title">原创莫兰迪证书画框</h3>
+          <div class="frame-shop-list" id="frame-shop-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4: 证书档案 -->
+      <section class="tab-panel" id="tab-profile" data-tab-panel="profile" aria-label="证书档案" hidden>
+        <div class="card profile-hero-card" id="profile-summary-card"></div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h2 class="section-title">20 张原创虚拟证书墙</h2>
+            <span class="meta-chip is-gold" id="cert-wall-meta">0 / 20</span>
+          </div>
+          <div class="cert-wall-grid" id="cert-wall-grid"></div>
+        </div>
+
+        <div class="card">
+          <details class="studio-details" open>
+            <summary class="studio-summary">
+              <span>21 阶虚拟成长阶梯</span>
+              <span class="meta-chip is-purple">小白 → 院长</span>
+            </summary>
+            <div class="rank-ladder-list" id="rank-ladder-list"></div>
+          </details>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">画室工具与隔离存档</h2>
+          <p class="notice-strip is-warn" id="storage-warning" hidden></p>
+          <div class="tool-btn-row">
+            <button type="button" class="soft-btn rpg-touch" id="btn-profile-sound-test">🔊 试听音效</button>
+            <button type="button" class="soft-btn rpg-touch" id="btn-profile-gate">🚪 重看校门</button>
+            <button type="button" class="soft-btn rpg-touch" id="btn-profile-disclaimer">📜 完整声明</button>
+          </div>
+
+          <div class="save-manage-box">
+            <div class="tool-btn-row">
+              <button type="button" class="soft-btn rpg-touch" id="btn-export-copy">📋 复制存档码</button>
+              <button type="button" class="soft-btn rpg-touch" id="btn-export-download">💾 下载 JSON</button>
+            </div>
+            <label class="field-label" for="import-json-input">导入 JSON 存档码</label>
+            <textarea
+              id="import-json-input"
+              class="save-textarea"
+              rows="3"
+              placeholder="在此粘贴导出的 JSON 存档文本，或点击下方选择文件"
+            ></textarea>
+            <div class="tool-btn-row">
+              <label class="soft-btn file-label rpg-touch" for="import-file-input">📂 选文件导入</label>
+              <input type="file" id="import-file-input" accept="application/json,.json" hidden />
+              <button type="button" class="soft-btn is-primary rpg-touch" id="btn-import-apply">确认导入</button>
+            </div>
+            <p class="inline-toast" id="profile-status-toast" aria-live="polite"></p>
+            <div class="danger-zone">
+              <button type="button" class="danger-btn rpg-touch" id="btn-reset-open">清空并重置本机存档</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 底部固定 4 栏大拇指导航栏 -->
+      <nav class="bottom-nav" id="bottom-nav" aria-label="主导航">
+        <button type="button" class="nav-btn is-active rpg-touch" data-nav-tab="campus" aria-current="page">
+          <span class="nav-ico" aria-hidden="true">🚪</span>
+          <span class="nav-label">美院闯关</span>
+        </button>
+        <button type="button" class="nav-btn rpg-touch" data-nav-tab="atlas">
+          <span class="nav-ico" aria-hidden="true">✨</span>
+          <span class="nav-label">图谱副本</span>
+        </button>
+        <button type="button" class="nav-btn rpg-touch" data-nav-tab="rank">
+          <span class="nav-ico" aria-hidden="true">🏆</span>
+          <span class="nav-label">任务排行</span>
+        </button>
+        <button type="button" class="nav-btn rpg-touch" data-nav-tab="profile">
+          <span class="nav-ico" aria-hidden="true">📜</span>
+          <span class="nav-label">证书档案</span>
+        </button>
+      </nav>
+    </main>
+
+    <!-- 独立打怪战斗视图（极简手机单屏，零长文堆积） -->
+    <section class="battle-view" id="view-battle" aria-label="打怪战斗画室" hidden>
+      <div class="battle-topbar">
+        <button type="button" class="ghost-mini-btn rpg-touch" id="btn-battle-back">← 返回</button>
+        <span class="battle-level-meta" id="battle-level-meta">第 1 关 · 色彩</span>
+        <button type="button" class="hint-btn rpg-touch" id="btn-battle-hint">💡 提示 (0/2)</button>
+      </div>
+
+      <div class="boss-bar" id="battle-boss-bar">
+        <div class="boss-avatar" id="battle-boss-avatar"></div>
+        <div class="boss-info">
+          <div class="boss-name-row">
+            <span class="boss-name" id="battle-boss-name">迷障怪</span>
+            <span class="boss-hp-text" id="battle-boss-hp-text">HP 100/100</span>
+          </div>
+          <div class="boss-hp-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div class="boss-hp-fill" id="battle-boss-hp-fill" style="width: 100%;"></div>
+          </div>
+          <p class="boss-taunt" id="battle-boss-taunt"></p>
+        </div>
+      </div>
+
+      <p class="battle-task-prompt" id="battle-task-prompt"></p>
+      <p class="battle-hint-bubble" id="battle-hint-bubble" hidden></p>
+
+      <div class="battle-stage-mount" id="battle-stage-mount"></div>
+
+      <p class="battle-feedback-bubble" id="battle-feedback-bubble" aria-live="polite" hidden></p>
+
+      <div class="battle-action-dock">
+        <button type="button" class="primary-cta attack-btn rpg-touch" id="btn-battle-attack">
+          ⚔️ 发动审美破障
+        </button>
+      </div>
+    </section>
+
+    <!-- 弹窗 1：开场入校大门仪式弹窗 -->
+    <div class="modal-backdrop" id="modal-gate" role="dialog" aria-modal="true" aria-labelledby="gate-title" hidden>
+      <div class="modal-card gate-modal-card">
+        <button type="button" class="modal-close-x rpg-touch" id="btn-gate-close" aria-label="关闭校门弹窗" hidden>×</button>
+        <div class="gate-modal-svg" id="gate-modal-svg"></div>
+        <h1 class="gate-title" id="gate-title">我终于进入了清华大学！</h1>
+        <p class="gate-disclaimer-badge">虚拟美育学习体验 · 非真实入学 / 学历 / 官方印章</p>
+        <p class="gate-teaser">从小白打怪升级 → 本科一至四 → 研 / 博 → 虚拟美术学教授暨虚拟院长</p>
+        <button type="button" class="primary-cta gate-enter-btn rpg-touch" id="btn-gate-enter">
+          🚪 推开美院大门 · 入学开战
+        </button>
+      </div>
+    </div>
+
+    <!-- 弹窗 2：简洁免责声明弹窗 -->
+    <div class="modal-backdrop" id="modal-disclaimer" role="dialog" aria-modal="true" aria-labelledby="disclaimer-title" hidden>
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 class="modal-title" id="disclaimer-title">虚拟体验与数据声明</h2>
+          <button type="button" class="modal-close-x rpg-touch" id="btn-disclaimer-close" aria-label="关闭声明">×</button>
+        </div>
+        <div class="modal-body" id="disclaimer-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- 弹窗 3：3 回合破盾秘境副本弹窗 -->
+    <div class="modal-backdrop" id="modal-dungeon" role="dialog" aria-modal="true" aria-labelledby="dungeon-modal-title" hidden>
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 class="modal-title" id="dungeon-modal-title">秘境副本</h2>
+          <button type="button" class="modal-close-x rpg-touch" id="btn-dungeon-close" aria-label="退出副本">×</button>
+        </div>
+        <div class="modal-body" id="dungeon-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- 弹窗 4：每关“嘣！”弹性弹出原创虚拟证书弹窗 -->
+    <div class="modal-backdrop" id="modal-cert" role="dialog" aria-modal="true" aria-labelledby="cert-modal-title" hidden>
+      <div class="modal-card cert-modal-card" id="cert-card-box">
+        <button type="button" class="modal-close-x rpg-touch" id="btn-cert-close" aria-label="关闭证书">×</button>
+        <div class="cert-milestone-banner" id="cert-milestone-banner"></div>
+        <div class="cert-modal-body" id="cert-modal-body"></div>
+        <div class="cert-btn-row">
+          <button type="button" class="soft-btn rpg-touch" id="btn-cert-replay">重玩刷星</button>
+          <button type="button" class="primary-cta rpg-touch" id="btn-cert-next">下一关</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 弹窗 5：二次确认清空存档（禁用原生 confirm） -->
+    <div class="modal-backdrop" id="modal-reset" role="dialog" aria-modal="true" aria-labelledby="reset-title" hidden>
+      <div class="modal-card">
+        <h2 class="modal-title" id="reset-title">确认清空本机存档？</h2>
+        <p class="modal-desc">此操作将清空当前独立键（<code>tsinghua_art_quest_rpg_v1</code>）内的闯关进度、星级、副本记录、虚拟金币与画框装扮。建议先导出 JSON 备份。</p>
+        <div class="cert-btn-row">
+          <button type="button" class="soft-btn rpg-touch" id="btn-reset-cancel">取消</button>
+          <button type="button" class="danger-btn rpg-touch" id="btn-reset-confirm">确定清空</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 弹窗 6：虚拟院长毕业总策展纪念证 -->
+    <div class="modal-backdrop" id="modal-dean" role="dialog" aria-modal="true" aria-labelledby="dean-title" hidden>
+      <div class="modal-card cert-modal-card">
+        <div class="modal-head">
+          <h2 class="modal-title" id="dean-title">虚拟院长毕业纪念证</h2>
+          <button type="button" class="modal-close-x rpg-touch" id="btn-dean-close" aria-label="关闭毕业纪念证">×</button>
+        </div>
+        <div class="cert-modal-body" id="dean-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- 轻量反馈提示条 -->
+    <div class="rpg-toast" id="rpg-toast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <!-- 严格按依赖顺序加载 8 个相对路径脚本（无 module、无 CDN、兼容 Finder 双击） -->
+  <script src="js/core-contract.js"></script>
+  <script src="js/sound-fx.js"></script>
+  <script src="js/levels-1-10.js"></script>
+  <script src="js/levels-11-20.js"></script>
+  <script src="js/battle-stage.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/atlas-dungeons-rank.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,596 @@
+(function (root) {
+  'use strict';
+
+  const ArtQuestRPG = root.ArtQuestRPG = root.ArtQuestRPG || {};
+
+  const DISCLAIMER_TEXT =
+    '声明：本游戏内所有虚拟等级（小白至虚拟院长）、教授称谓（虚拟助理/副/正教授）、虚拟知识头衔、徽章及每关虚拟证书均为游戏化美育学习激励，均不代表真实清华大学或清华美术学院学历、学位、职称、职位或官方资格。';
+
+  const CERT_DISCLAIMER_TEXT =
+    '原创游戏纪念证书 · 仅作虚拟美育学习留念，不代表真实学历、学位、职称或官方印章。';
+
+  // 全局低饱和莫兰迪雅色体系（保持教学对比色在关卡画布内清晰可辨）
+  const MORANDI = Object.freeze({
+    bg: '#F3EFE8',
+    bgSoft: '#EAE3D8',
+    surface: '#FAF8F4',
+    surfaceTint: '#F4F0EA',
+    border: '#DBD2C5',
+    ink: '#363138',
+    inkMuted: '#68606B',
+    inkLight: '#8D8590',
+    purple: '#756482',
+    purpleDeep: '#53455F',
+    purpleSoft: '#ECE7F0',
+    sage: '#6D857E',
+    sageDeep: '#4E665F',
+    sageSoft: '#E6EFEC',
+    rose: '#B27D70',
+    roseDeep: '#8F5D51',
+    roseSoft: '#F4E8E4',
+    blue: '#697D91',
+    blueSoft: '#E8EEF3',
+    gold: '#B69B74',
+    goldDeep: '#8A704B',
+    goldSoft: '#F5EFE3',
+    brick: '#A36363',
+    brickSoft: '#F5E8E8'
+  });
+
+  const PHASES = Object.freeze([
+    Object.freeze({ id: 1, shortName: '第一期', name: '感知启蒙', rangeLabel: '1～5关', color: '#756482' }),
+    Object.freeze({ id: 2, shortName: '第二期', name: '法则进阶', rangeLabel: '6～10关', color: '#6D857E' }),
+    Object.freeze({ id: 3, shortName: '第三期', name: '意境表达', rangeLabel: '11～15关', color: '#B27D70' }),
+    Object.freeze({ id: 4, shortName: '第四期', name: '融通策展', rangeLabel: '16～20关', color: '#697D91' })
+  ]);
+
+  const DIMENSIONS = Object.freeze({
+    color: Object.freeze({ id: 'color', name: '色彩', color: '#996457', bg: '#F4E8E4' }),
+    composition: Object.freeze({ id: 'composition', name: '构图', color: '#506A62', bg: '#E6EFEC' }),
+    expression: Object.freeze({ id: 'expression', name: '视觉表达', color: '#5E4E6B', bg: '#ECE7F0' }),
+    daily: Object.freeze({ id: 'daily', name: '日常审美', color: '#876F4B', bg: '#F5EFE3' })
+  });
+
+  const MECHANIC_TYPES = Object.freeze([
+    'color_tuner',
+    'composition_frame',
+    'visual_choice',
+    'makeover_workshop'
+  ]);
+
+  const SCENE_PRESETS = Object.freeze([
+    'tea_vs_ice',
+    'travel_portrait_thirds',
+    'community_poster_hierarchy',
+    'outfit_three_colors',
+    'desk_corner_order',
+    'living_room_60_30_10',
+    'tree_balance_scale',
+    'tea_box_whitespace',
+    'dish_triangle_plating',
+    'clean_slide_redesign',
+    'morandi_poster',
+    'corridor_leading_lines',
+    'shape_psychology_logos',
+    'home_three_layer_lighting',
+    'solar_term_poster',
+    'subway_sign_contrast',
+    'window_frame_depth',
+    'minimal_swallow_symbol',
+    'street_corner_renewal',
+    'graduation_exhibition_curation'
+  ]);
+
+  const RANK_LADDER = Object.freeze([
+    Object.freeze({ clearedCount: 0, rankName: '小白', rankFullTitle: '小白（初入画室）', tierGroup: '启蒙', milestoneMessage: '欢迎推开虚拟清华大学美术学院大门！' }),
+    Object.freeze({ clearedCount: 1, rankName: '小白', rankFullTitle: '小白（审美开眼）', tierGroup: '启蒙', milestoneMessage: '破冰首胜！正式开启虚拟清华美院审美之旅。' }),
+    Object.freeze({ clearedCount: 2, rankName: '本科一', rankFullTitle: '本科一（虚拟本科一年级）', tierGroup: '本科', milestoneMessage: '成功通过虚拟的清华大学美术学院一年级！' }),
+    Object.freeze({ clearedCount: 3, rankName: '本科二', rankFullTitle: '本科二（虚拟本科二年级）', tierGroup: '本科', milestoneMessage: '成功通过虚拟的清华大学美术学院二年级！' }),
+    Object.freeze({ clearedCount: 4, rankName: '本科三', rankFullTitle: '本科三（虚拟本科三年级）', tierGroup: '本科', milestoneMessage: '成功通过虚拟的清华大学美术学院三年级！' }),
+    Object.freeze({ clearedCount: 5, rankName: '本科四', rankFullTitle: '本科四（虚拟本科四年级）', tierGroup: '本科', milestoneMessage: '成功通过虚拟的清华大学美术学院四年级！' }),
+    Object.freeze({ clearedCount: 6, rankName: '研究生一', rankFullTitle: '研究生一（虚拟研究生一年级）', tierGroup: '研究生', milestoneMessage: '成功通过虚拟的清华大学美术学院研究生一年级！' }),
+    Object.freeze({ clearedCount: 7, rankName: '研究生二', rankFullTitle: '研究生二（虚拟研究生二年级）', tierGroup: '研究生', milestoneMessage: '成功通过虚拟的清华大学美术学院研究生二年级！' }),
+    Object.freeze({ clearedCount: 8, rankName: '研究生三', rankFullTitle: '研究生三（虚拟研究生三年级）', tierGroup: '研究生', milestoneMessage: '成功通过虚拟的清华大学美术学院研究生三年级！' }),
+    Object.freeze({ clearedCount: 9, rankName: '博士', rankFullTitle: '博士（虚拟博士候选人）', tierGroup: '博士', milestoneMessage: '成功晋级虚拟的清华大学美术学院博士阶段！' }),
+    Object.freeze({ clearedCount: 10, rankName: '博一', rankFullTitle: '博一（虚拟博士一年级）', tierGroup: '博士', milestoneMessage: '成功通过虚拟的清华大学美术学院博一！' }),
+    Object.freeze({ clearedCount: 11, rankName: '博二', rankFullTitle: '博二（虚拟博士二年级）', tierGroup: '博士', milestoneMessage: '成功通过虚拟的清华大学美术学院博二！' }),
+    Object.freeze({ clearedCount: 12, rankName: '博三', rankFullTitle: '博三（虚拟博士三年级）', tierGroup: '博士', milestoneMessage: '成功通过虚拟的清华大学美术学院博三！' }),
+    Object.freeze({ clearedCount: 13, rankName: '博四', rankFullTitle: '博四（虚拟博士四年级）', tierGroup: '博士', milestoneMessage: '成功通过虚拟的清华大学美术学院博四！' }),
+    Object.freeze({ clearedCount: 14, rankName: '博五', rankFullTitle: '博五（虚拟博士五年级）', tierGroup: '博士', milestoneMessage: '成功通过虚拟的清华大学美术学院博五！' }),
+    Object.freeze({ clearedCount: 15, rankName: '博六', rankFullTitle: '博六（虚拟博士六年级）', tierGroup: '博士', milestoneMessage: '成功通过虚拟的清华大学美术学院博六！' }),
+    Object.freeze({ clearedCount: 16, rankName: '博七', rankFullTitle: '博七（虚拟博士七年级）', tierGroup: '博士', milestoneMessage: '成功通过虚拟的清华大学美术学院博七！' }),
+    Object.freeze({ clearedCount: 17, rankName: '教授一（虚拟助理教授）', rankFullTitle: '教授一 · 虚拟美术学助理教授', tierGroup: '教授', milestoneMessage: '晋升虚拟的清华美术学院美术学助理教授（教授一）！' }),
+    Object.freeze({ clearedCount: 18, rankName: '教授二（虚拟副教授）', rankFullTitle: '教授二 · 虚拟美术学副教授', tierGroup: '教授', milestoneMessage: '晋升虚拟的清华美术学院美术学副教授（教授二）！' }),
+    Object.freeze({ clearedCount: 19, rankName: '教授三（虚拟正教授）', rankFullTitle: '教授三 · 虚拟美术学正教授', tierGroup: '教授', milestoneMessage: '恭喜成为虚拟的清华美术学院美术学教授（教授三）！' }),
+    Object.freeze({ clearedCount: 20, rankName: '院长', rankFullTitle: '虚拟院长（虚拟美术学教授）', tierGroup: '院长', milestoneMessage: '圆满毕业！已成为虚拟的清华美术学院美术学教授暨虚拟院长！' })
+  ]);
+
+  // 3 款原创莫兰迪纪念证书画框皮肤（虚拟金币装扮，不复制真实毕业证）
+  const CERTIFICATE_FRAMES = Object.freeze([
+    Object.freeze({ id: 'paper_classic', name: '宣纸紫荆框', cost: 0, border: '#8D7B9B', accent: '#B69B74', bg: '#FAF7F1' }),
+    Object.freeze({ id: 'celadon_mist', name: '青瓷雾松框', cost: 60, border: '#627B74', accent: '#9BB2A9', bg: '#F2F6F4' }),
+    Object.freeze({ id: 'terracotta_gold', name: '陶土流金框', cost: 120, border: '#9E6B5E', accent: '#C4A573', bg: '#FBF5EE' })
+  ]);
+
+  // 20 枚独一无二的莫兰迪徽章
+  const BADGE_DESIGNS = Object.freeze({
+    1: { bg: '#7A6B85', rim: '#E5D5BF', motif: '<path d="M24 10 C32 22 36 27 36 33 A12 12 0 0 1 12 33 C12 27 16 22 24 10 Z" fill="#CFA187"/><path d="M24 10 C19 19 15 26 15 33 A9 9 0 0 0 24 42 Z" fill="#8EA7B8"/>' },
+    2: { bg: '#637B7B', rim: '#E5D8C5', motif: '<rect x="11" y="13" width="26" height="22" rx="2" fill="none" stroke="#F7F3EC" stroke-width="2"/><line x1="19.6" y1="13" x2="19.6" y2="35" stroke="#F7F3EC" stroke-opacity="0.72" stroke-width="1.4"/><line x1="28.3" y1="13" x2="28.3" y2="35" stroke="#F7F3EC" stroke-opacity="0.72" stroke-width="1.4"/><line x1="11" y1="20.3" x2="37" y2="20.3" stroke="#F7F3EC" stroke-opacity="0.72" stroke-width="1.4"/><line x1="11" y1="27.6" x2="37" y2="27.6" stroke="#F7F3EC" stroke-opacity="0.72" stroke-width="1.4"/><circle cx="28.3" cy="20.3" r="3.4" fill="#D4B483"/>' },
+    3: { bg: '#736580', rim: '#E7D6C2', motif: '<polygon points="24,10 38,36 10,36" fill="none" stroke="#F3E8DA" stroke-width="1.8"/><rect x="15" y="18" width="18" height="4.5" rx="2" fill="#CFA187"/><rect x="17" y="25" width="14" height="2.8" rx="1.4" fill="#F7F3EC"/><rect x="20" y="30" width="8" height="2.2" rx="1.1" fill="#F7F3EC" fill-opacity="0.8"/>' },
+    4: { bg: '#68788A', rim: '#E4D7C5', motif: '<rect x="11" y="15" width="12" height="20" rx="3" fill="#E6DDD0" transform="rotate(-10 17 25)"/><rect x="18" y="13" width="12" height="22" rx="3" fill="#899CAE"/><rect x="25" y="16" width="12" height="19" rx="3" fill="#C49080" transform="rotate(10 31 25)"/>' },
+    5: { bg: '#8A7063', rim: '#E8DAC6', motif: '<line x1="10" y1="32" x2="38" y2="32" stroke="#F7F2EA" stroke-width="2.6" stroke-linecap="round"/><path d="M18 32 L18 19 L25 14 L30 19 L21 19" fill="none" stroke="#F7F2EA" stroke-width="2"/><polygon points="25,19 34,25 22,25" fill="#D9BE8C"/><rect x="12" y="24" width="4" height="8" rx="1" fill="#9BB3A6"/>' },
+    6: { bg: '#677E7A', rim: '#E6D8C2', motif: '<circle cx="24" cy="24" r="13" fill="none" stroke="#EAE2D6" stroke-width="5"/><path d="M24 11 A13 13 0 1 1 11.6 28.1" fill="none" stroke="#E5DCD0" stroke-width="5"/><path d="M11.6 28.1 A13 13 0 0 1 18.2 12.4" fill="none" stroke="#7A9492" stroke-width="5"/><path d="M18.2 12.4 A13 13 0 0 1 24 11" fill="none" stroke="#C58B78" stroke-width="5"/>' },
+    7: { bg: '#667686', rim: '#E6D8C3', motif: '<line x1="11" y1="26" x2="37" y2="21" stroke="#F7F3EC" stroke-width="2.2" stroke-linecap="round"/><polygon points="24,23.5 20,35 28,35" fill="#DFD1BA"/><circle cx="15" cy="22" r="5" fill="#9AB2A4"/><circle cx="34" cy="18" r="2.7" fill="#CC9783"/>' },
+    8: { bg: '#6E7A72', rim: '#E7DDD0', motif: '<rect x="12" y="12" width="24" height="24" rx="4" fill="#F4EFE7"/><path d="M12 31 Q19 23 25 28 T36 27 L36 36 L12 36 Z" fill="#899C91"/><circle cx="29" cy="19" r="3" fill="#B87A6B"/>' },
+    9: { bg: '#8C6F65', rim: '#E9DCC8', motif: '<circle cx="24" cy="24" r="14" fill="#F7F2EA"/><circle cx="24" cy="24" r="10.5" fill="none" stroke="#CFC2B2" stroke-width="1.2"/><circle cx="24" cy="18" r="3.4" fill="#BE8472"/><circle cx="19" cy="27" r="3.4" fill="#8CA691"/><circle cx="29" cy="27" r="3.4" fill="#D1B482"/>' },
+    10: { bg: '#6B7285', rim: '#E5D8C6', motif: '<rect x="10" y="13" width="28" height="22" rx="3" fill="#F7F3EC"/><rect x="14" y="17" width="9" height="14" rx="1.5" fill="#8393AC"/><rect x="25" y="17" width="9" height="6" rx="1.5" fill="#C7907B"/><rect x="25" y="25" width="9" height="6" rx="1.5" fill="#B7BFCC"/>' },
+    11: { bg: '#7A8385', rim: '#E7DDD1', motif: '<path d="M9 33 Q17 20 25 27 Q32 16 39 29 L39 36 L9 36 Z" fill="#C8B9AC"/><path d="M9 34 Q18 25 27 31 Q33 24 39 33 L39 36 L9 36 Z" fill="#95A6A8"/><circle cx="19" cy="16" r="4" fill="#E3DAD2"/>' },
+    12: { bg: '#64747F', rim: '#E7D9C6', motif: '<path d="M11 36 L22 14 L26 14 L37 36 Z" fill="#DCE2E5" fill-opacity="0.24"/><line x1="11" y1="36" x2="22" y2="14" stroke="#F6F0E6" stroke-width="2"/><line x1="37" y1="36" x2="26" y2="14" stroke="#F6F0E6" stroke-width="2"/><line x1="16" y1="36" x2="23.5" y2="14" stroke="#D7B289" stroke-width="1.6" stroke-dasharray="3 2"/><circle cx="24" cy="14" r="2.6" fill="#D7B289"/>' },
+    13: { bg: '#7D6A80', rim: '#E9DCD0', motif: '<circle cx="19" cy="24" r="7.5" fill="#DFC3AF"/><rect x="22" y="16" width="12" height="12" rx="4" fill="#9BB9B5" fill-opacity="0.92"/><polygon points="24,13 30,24 18,24" fill="#EFE5D9" fill-opacity="0.88"/>' },
+    14: { bg: '#5E586E', rim: '#E7D3B1', motif: '<circle cx="24" cy="22" r="13" fill="#DEC294" fill-opacity="0.24"/><circle cx="24" cy="22" r="8.5" fill="#DEC294" fill-opacity="0.46"/><circle cx="24" cy="22" r="4.2" fill="#F8EED9"/><path d="M15 35 L33 35" stroke="#E7D3B1" stroke-width="2.2" stroke-linecap="round"/>' },
+    15: { bg: '#946B5F', rim: '#E9DCC6', motif: '<circle cx="26" cy="19" r="7" fill="#EBDAC0"/><path d="M16 36 Q18 24 22 18" fill="none" stroke="#4D423F" stroke-width="1.8"/><path d="M19 36 Q23 26 28 23" fill="none" stroke="#4D423F" stroke-width="1.5"/><rect x="13" y="14" width="6" height="9" rx="1" fill="#B66B5D"/>' },
+    16: { bg: '#4E5F6E', rim: '#E3CFA6', motif: '<polygon points="24,10 38,34 10,34" fill="#F6F2EB"/><polygon points="24,10 38,34 24,34" fill="#32414F"/><rect x="17" y="25" width="14" height="3.2" rx="1.6" fill="#D9BE87"/>' },
+    17: { bg: '#62766F', rim: '#E6D8C2', motif: '<path d="M15 12 Q24 9 33 12 Q38 24 33 36 Q24 39 15 36 Q10 24 15 12 Z" fill="#F3EFE8" stroke="#C7B69F" stroke-width="2"/><circle cx="24" cy="22" r="5" fill="#C79680" fill-opacity="0.86"/><path d="M15 33 Q24 25 33 33 Z" fill="#779186"/>' },
+    18: { bg: '#626F7F', rim: '#E7D9C6', motif: '<path d="M11 26 Q19 14 27 20 Q33 13 38 15 Q32 22 26 25 Q22 33 15 35 Q19 29 18 26 Z" fill="#F6F2EB"/><circle cx="31.5" cy="18" r="1.4" fill="#626F7F"/>' },
+    19: { bg: '#7E7064', rim: '#E8D9C5', motif: '<path d="M10 21 L24 12 L38 21" fill="none" stroke="#E7CEB5" stroke-width="2.6" stroke-linejoin="round"/><rect x="14" y="21" width="20" height="14" rx="1.5" fill="#E6DDD0"/><rect x="20" y="25" width="8" height="10" fill="#9D7D69"/><circle cx="14" cy="31" r="4" fill="#89A28D"/><circle cx="34" cy="32" r="3.5" fill="#98AE98"/>' },
+    20: { bg: '#6C5A7A', rim: '#E4CE9F', motif: '<polygon points="10,28 15,15 24,23 33,15 38,28 34,34 14,34" fill="#DEC48E"/><circle cx="15" cy="14" r="2.5" fill="#F7EED7"/><circle cx="24" cy="12" r="3" fill="#F7EED7"/><circle cx="33" cy="14" r="2.5" fill="#F7EED7"/><circle cx="24" cy="28" r="3" fill="#7B6A86"/>' }
+  });
+
+  // 20 只审美迷障怪专属几何配色与轮廓特征（可爱趣味、莫兰迪调性）
+  const MONSTER_STYLES = Object.freeze([
+    { shape: 'blob', body: '#7C9BB0', horn: '#B9CFDC', cheek: '#5B768A' },
+    { shape: 'square', body: '#8D7C97', horn: '#C6B7CF', cheek: '#6B5A75' },
+    { shape: 'spiky', body: '#9B7D72', horn: '#CEB4A9', cheek: '#7A5F55' },
+    { shape: 'blob', body: '#A67A73', horn: '#D8B78C', cheek: '#7B8F9A' },
+    { shape: 'square', body: '#8C7A68', horn: '#C8B9A6', cheek: '#6E5E4F' },
+    { shape: 'diamond', body: '#6D857E', horn: '#C59A84', cheek: '#516660' },
+    { shape: 'tilt', body: '#718293', horn: '#B8C4CF', cheek: '#536270' },
+    { shape: 'square', body: '#858D82', horn: '#C7CEBF', cheek: '#656D62' },
+    { shape: 'blob', body: '#A37B67', horn: '#D9C2A0', cheek: '#7E5B49' },
+    { shape: 'spiky', body: '#767E91', horn: '#C89885', cheek: '#596071' },
+    { shape: 'diamond', body: '#7C9099', horn: '#D99E91', cheek: '#5A6C75' },
+    { shape: 'tilt', body: '#6B7E8C', horn: '#B7C7D1', cheek: '#4E5E6A' },
+    { shape: 'spiky', body: '#8B6C7D', horn: '#C9B1BD', cheek: '#674D5C' },
+    { shape: 'blob', body: '#5D5A6E', horn: '#DBC59A', cheek: '#423F50' },
+    { shape: 'diamond', body: '#9A6F62', horn: '#DFC7A2', cheek: '#735045' },
+    { shape: 'square', body: '#6D767E', horn: '#A6B0B8', cheek: '#505860' },
+    { shape: 'tilt', body: '#677E76', horn: '#B8C9C2', cheek: '#4A5F57' },
+    { shape: 'spiky', body: '#6E7A88', horn: '#BAC4CF', cheek: '#525C68' },
+    { shape: 'square', body: '#8C7A69', horn: '#B4C2AE', cheek: '#68594B' },
+    { shape: 'crown', body: '#6E5A7C', horn: '#DFC48F', cheek: '#4F3E5B' }
+  ]);
+
+  const levelRegistry = new Map();
+
+  function assertStringMaxLen(value, fieldName, maxLen, levelLabel) {
+    if (typeof value !== 'string' || value.trim().length === 0) {
+      throw new Error(`关卡 ${levelLabel} 字段 "${fieldName}" 不能为空`);
+    }
+    if (value.trim().length > maxLen) {
+      throw new Error(`关卡 ${levelLabel} 字段 "${fieldName}" 超过手机精简上限 ${maxLen} 字（当前 ${value.trim().length} 字）：${value}`);
+    }
+  }
+
+  function assertPlainObject(value, fieldName, levelLabel) {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+      throw new Error(`关卡 ${levelLabel} 字段 "${fieldName}" 必须为对象`);
+    }
+  }
+
+  function validateColorTuner(config, levelLabel) {
+    if (!Array.isArray(config.controls) || config.controls.length < 2) {
+      throw new Error(`关卡 ${levelLabel} color_tuner 至少需要 2 个滑块控件`);
+    }
+    const ids = new Set();
+    for (let i = 0; i < config.controls.length; i += 1) {
+      const ctrl = config.controls[i];
+      assertStringMaxLen(ctrl.id, 'controls[].id', 32, levelLabel);
+      assertStringMaxLen(ctrl.label, 'controls[].label', 12, levelLabel);
+      if (typeof ctrl.min !== 'number' || typeof ctrl.max !== 'number' || ctrl.min >= ctrl.max) {
+        throw new Error(`关卡 ${levelLabel} 控件 ${ctrl.id} 范围无效`);
+      }
+      if (typeof ctrl.initial !== 'number' || ctrl.initial < ctrl.min || ctrl.initial > ctrl.max) {
+        throw new Error(`关卡 ${levelLabel} 控件 ${ctrl.id} initial 越界`);
+      }
+      ids.add(ctrl.id);
+    }
+    assertPlainObject(config.targetRule, 'targetRule', levelLabel);
+    if (!Array.isArray(config.targetRule.ranges) || config.targetRule.ranges.length === 0) {
+      throw new Error(`关卡 ${levelLabel} targetRule.ranges 不能为空`);
+    }
+    for (let i = 0; i < config.targetRule.ranges.length; i += 1) {
+      const r = config.targetRule.ranges[i];
+      if (!ids.has(r.controlId)) {
+        throw new Error(`关卡 ${levelLabel} targetRule 引用不存在控件 ${r.controlId}`);
+      }
+      assertStringMaxLen(r.lowFeedback, 'lowFeedback', 32, levelLabel);
+      assertStringMaxLen(r.highFeedback, 'highFeedback', 32, levelLabel);
+    }
+    if (config.targetRule.minDiff) {
+      const d = config.targetRule.minDiff;
+      if (!ids.has(d.higherId) || !ids.has(d.lowerId)) {
+        throw new Error(`关卡 ${levelLabel} minDiff 引用不存在控件`);
+      }
+      assertStringMaxLen(d.failFeedback, 'minDiff.failFeedback', 36, levelLabel);
+    }
+    assertPlainObject(config.samplePassValues, 'samplePassValues', levelLabel);
+    assertPlainObject(config.sampleFailValues, 'sampleFailValues', levelLabel);
+  }
+
+  function validateCompositionFrame(config, levelLabel) {
+    if (!Array.isArray(config.spots) || config.spots.length !== 4) {
+      throw new Error(`关卡 ${levelLabel} composition_frame 必须有 4 个落点`);
+    }
+    let correct = 0;
+    const seen = new Set();
+    for (let i = 0; i < config.spots.length; i += 1) {
+      const spot = config.spots[i];
+      if (seen.has(spot.id)) {
+        throw new Error(`关卡 ${levelLabel} 落点 ID 重复: ${spot.id}`);
+      }
+      seen.add(spot.id);
+      assertStringMaxLen(spot.label, 'spots[].label', 8, levelLabel);
+      assertStringMaxLen(spot.feedback, 'spots[].feedback', 30, levelLabel);
+      if (typeof spot.xPercent !== 'number' || typeof spot.yPercent !== 'number') {
+        throw new Error(`关卡 ${levelLabel} 落点坐标必须为数字`);
+      }
+      if (spot.isCorrect === true) {
+        correct += 1;
+      }
+    }
+    if (correct !== 1) {
+      throw new Error(`关卡 ${levelLabel} composition_frame 须恰好 1 个正确落点`);
+    }
+  }
+
+  function validateVisualChoice(config, levelLabel) {
+    if (!Array.isArray(config.cards) || config.cards.length !== 4) {
+      throw new Error(`关卡 ${levelLabel} visual_choice 必须有 4 张卡片`);
+    }
+    let correct = 0;
+    const seen = new Set();
+    for (let i = 0; i < config.cards.length; i += 1) {
+      const card = config.cards[i];
+      if (seen.has(card.id) || seen.has(card.visualVariant)) {
+        throw new Error(`关卡 ${levelLabel} 卡片 ID/variant 重复`);
+      }
+      seen.add(card.id);
+      seen.add(card.visualVariant);
+      assertStringMaxLen(card.title, 'cards[].title', 8, levelLabel);
+      assertStringMaxLen(card.feedback, 'cards[].feedback', 30, levelLabel);
+      if (card.isCorrect === true) {
+        correct += 1;
+      }
+    }
+    if (correct !== 1) {
+      throw new Error(`关卡 ${levelLabel} visual_choice 须恰好 1 个正确卡片`);
+    }
+  }
+
+  function validateMakeoverWorkshop(config, levelLabel) {
+    if (!Array.isArray(config.aspects) || config.aspects.length < 3) {
+      throw new Error(`关卡 ${levelLabel} makeover_workshop 至少 3 个维度`);
+    }
+    for (let i = 0; i < config.aspects.length; i += 1) {
+      const aspect = config.aspects[i];
+      assertStringMaxLen(aspect.label, 'aspects[].label', 8, levelLabel);
+      if (!Array.isArray(aspect.options) || aspect.options.length < 3) {
+        throw new Error(`关卡 ${levelLabel} 维度 ${aspect.id} 至少 3 项`);
+      }
+      let best = 0;
+      const optMap = new Map();
+      for (let j = 0; j < aspect.options.length; j += 1) {
+        const opt = aspect.options[j];
+        assertStringMaxLen(opt.label, 'options[].label', 8, levelLabel);
+        assertStringMaxLen(opt.feedback, 'options[].feedback', 30, levelLabel);
+        optMap.set(opt.id, opt);
+        if (opt.isBest === true) {
+          best += 1;
+        }
+      }
+      if (best !== 1) {
+        throw new Error(`关卡 ${levelLabel} 维度 ${aspect.id} 须恰好 1 个最佳选项`);
+      }
+      const initOpt = optMap.get(aspect.initialOptionId);
+      if (!initOpt || initOpt.isBest === true) {
+        throw new Error(`关卡 ${levelLabel} 维度 ${aspect.id} initialOptionId 无效或已是最佳`);
+      }
+    }
+  }
+
+  function validateLevelSchema(level) {
+    assertPlainObject(level, 'level', 'unknown');
+    const label = String(level.id);
+    if (!Number.isInteger(level.id) || level.id < 1 || level.id > 20) {
+      throw new Error(`关卡 ID 无效: ${label}`);
+    }
+    if (level.phase !== Math.ceil(level.id / 5)) {
+      throw new Error(`关卡 ${label} phase 与 ID 不匹配`);
+    }
+    if (!Object.prototype.hasOwnProperty.call(DIMENSIONS, level.dimension)) {
+      throw new Error(`关卡 ${label} 维度无效`);
+    }
+    if (!MECHANIC_TYPES.includes(level.mechanicType)) {
+      throw new Error(`关卡 ${label} mechanicType 无效`);
+    }
+    assertPlainObject(level.mechanicConfig, 'mechanicConfig', label);
+    if (!SCENE_PRESETS.includes(level.mechanicConfig.scenePreset)) {
+      throw new Error(`关卡 ${label} scenePreset 无效: ${level.mechanicConfig.scenePreset}`);
+    }
+    // 严格执行手机端精简字数上限，杜绝大段文字堆积
+    assertStringMaxLen(level.title, 'title', 14, label);
+    assertStringMaxLen(level.bossName, 'bossName', 9, label);
+    assertStringMaxLen(level.bossTaunt, 'bossTaunt', 26, label);
+    assertStringMaxLen(level.taskPrompt, 'taskPrompt', 28, label);
+    assertStringMaxLen(level.knowledgeTitle, 'knowledgeTitle', 14, label);
+    assertStringMaxLen(level.badgeName, 'badgeName', 14, label);
+
+    if (!Array.isArray(level.hints) || level.hints.length !== 2) {
+      throw new Error(`关卡 ${label} hints 须为 2 条`);
+    }
+    assertStringMaxLen(level.hints[0], 'hints[0]', 32, label);
+    assertStringMaxLen(level.hints[1], 'hints[1]', 36, label);
+
+    assertPlainObject(level.explanation, 'explanation', label);
+    assertStringMaxLen(level.explanation.summary, 'explanation.summary', 52, label);
+    assertStringMaxLen(level.explanation.dailyTip, 'explanation.dailyTip', 52, label);
+    assertStringMaxLen(level.explanation.deepNote, 'explanation.deepNote', 120, label);
+
+    if (level.mechanicType === 'color_tuner') {
+      validateColorTuner(level.mechanicConfig, label);
+    } else if (level.mechanicType === 'composition_frame') {
+      validateCompositionFrame(level.mechanicConfig, label);
+    } else if (level.mechanicType === 'visual_choice') {
+      validateVisualChoice(level.mechanicConfig, label);
+    } else {
+      validateMakeoverWorkshop(level.mechanicConfig, label);
+    }
+    return true;
+  }
+
+  function registerLevels(levels) {
+    if (!Array.isArray(levels) || levels.length === 0) {
+      throw new Error('registerLevels 参数必须为非空数组');
+    }
+    for (let i = 0; i < levels.length; i += 1) {
+      validateLevelSchema(levels[i]);
+      if (levelRegistry.has(levels[i].id)) {
+        throw new Error(`重复注册关卡 ID: ${levels[i].id}`);
+      }
+      levelRegistry.set(levels[i].id, levels[i]);
+    }
+    return levelRegistry.size;
+  }
+
+  function getAllLevels() {
+    return Array.from(levelRegistry.values()).sort(function (a, b) {
+      return a.id - b.id;
+    });
+  }
+
+  function getLevelById(id) {
+    const found = levelRegistry.get(Number(id));
+    if (!found) {
+      throw new Error(`未找到关卡 ID: ${id}`);
+    }
+    return found;
+  }
+
+  function getPhaseById(id) {
+    return PHASES.find(function (p) { return p.id === Number(id); }) || PHASES[0];
+  }
+
+  function getDimensionMeta(dimId) {
+    return DIMENSIONS[dimId] || DIMENSIONS.color;
+  }
+
+  function getRankByClearedCount(count) {
+    const safe = Number.isFinite(Number(count)) ? Math.max(0, Math.min(20, Math.floor(Number(count)))) : 0;
+    return RANK_LADDER[safe];
+  }
+
+  function getLevelTargetRank(levelId) {
+    const safe = Math.max(1, Math.min(20, Math.floor(Number(levelId) || 1)));
+    return RANK_LADDER[safe];
+  }
+
+  function getFrameTheme(frameId) {
+    return CERTIFICATE_FRAMES.find(function (f) { return f.id === frameId; }) || CERTIFICATE_FRAMES[0];
+  }
+
+  function buildCertificateCode(levelId) {
+    const padded = levelId < 10 ? `0${levelId}` : String(levelId);
+    return `THAA-RPG-P${Math.ceil(levelId / 5)}-L${padded}`;
+  }
+
+  function buildLevelCertificate(level, record, frameId) {
+    const targetRank = getLevelTargetRank(level.id);
+    const phase = getPhaseById(level.phase);
+    const dim = getDimensionMeta(level.dimension);
+    const frame = getFrameTheme(frameId);
+    return {
+      levelId: level.id,
+      certificateCode: (record && record.certificateCode) || buildCertificateCode(level.id),
+      certificateTitle: `第 ${level.id} 关 · 虚拟通关证书`,
+      levelTitle: level.title,
+      bossName: level.bossName,
+      phaseLabel: `${phase.shortName} · ${phase.name}`,
+      dimensionName: dim.name,
+      stars: (record && record.stars) || 1,
+      virtualRankTitle: targetRank.rankFullTitle,
+      virtualRankShort: targetRank.rankName,
+      milestoneMessage: targetRank.milestoneMessage,
+      knowledgeTitle: level.knowledgeTitle,
+      badgeName: level.badgeName,
+      issuedAt: (record && record.lastClearedAt) || '',
+      frame: frame,
+      disclaimer: CERT_DISCLAIMER_TEXT
+    };
+  }
+
+  // 原创莫兰迪风「清华美院学院大门」矢量插画（融合红砖清水墙、大台阶、几何格栅门廊、银杏紫荆树影）
+  function renderAcademyGateSvg(options) {
+    const opts = options || {};
+    const isOpen = Boolean(opts.doorsOpen);
+    const leftDoorX = isOpen ? 236 : 272;
+    const rightDoorX = isOpen ? 364 : 322;
+    const glowOpacity = isOpen ? '0.92' : '0.32';
+
+    return [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 310" role="img" aria-label="虚拟清华大学美术学院大门原创莫兰迪插画">',
+      '<defs>',
+      '<linearGradient id="ag-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#CFD8E1"/><stop offset="65%" stop-color="#E7E2DC"/><stop offset="100%" stop-color="#F2EAE0"/></linearGradient>',
+      `<radialGradient id="ag-glow" cx="50%" cy="62%" r="42%"><stop offset="0%" stop-color="#F6DFB1" stop-opacity="${glowOpacity}"/><stop offset="100%" stop-color="#F6DFB1" stop-opacity="0"/></radialGradient>`,
+      '</defs>',
+      // 柔和天空与云层
+      '<rect width="640" height="310" fill="url(#ag-sky)"/>',
+      '<ellipse cx="140" cy="64" rx="58" ry="18" fill="#FAF8F4" fill-opacity="0.72"/>',
+      '<ellipse cx="496" cy="54" rx="70" ry="20" fill="#FAF8F4" fill-opacity="0.68"/>',
+      '<circle cx="520" cy="62" r="24" fill="#EBDAB9" fill-opacity="0.78"/>',
+      // 远景校园树影
+      '<circle cx="72" cy="182" r="48" fill="#8A9E94"/>',
+      '<circle cx="118" cy="196" r="34" fill="#A0B0A4"/>',
+      '<circle cx="566" cy="180" r="52" fill="#8A9E94"/>',
+      '<circle cx="518" cy="198" r="36" fill="#C9B794"/>',
+      // 两侧红砖清水墙主翼（莫兰迪陶砖红）
+      '<rect x="70" y="118" width="166" height="128" rx="3" fill="#9E7369" stroke="#7D584F" stroke-width="1.6"/>',
+      '<rect x="404" y="118" width="166" height="128" rx="3" fill="#9E7369" stroke="#7D584F" stroke-width="1.6"/>',
+      // 砖墙窗格与檐口线条
+      '<rect x="64" y="112" width="178" height="10" rx="2" fill="#DDD5C9"/>',
+      '<rect x="398" y="112" width="178" height="10" rx="2" fill="#DDD5C9"/>',
+      '<rect x="96" y="142" width="38" height="58" rx="2" fill="#DFD9D0" stroke="#7D584F" stroke-width="1.5"/>',
+      '<rect x="162" y="142" width="38" height="58" rx="2" fill="#DFD9D0" stroke="#7D584F" stroke-width="1.5"/>',
+      '<rect x="440" y="142" width="38" height="58" rx="2" fill="#DFD9D0" stroke="#7D584F" stroke-width="1.5"/>',
+      '<rect x="506" y="142" width="38" height="58" rx="2" fill="#DFD9D0" stroke="#7D584F" stroke-width="1.5"/>',
+      // 建筑细窗格
+      '<line x1="115" y1="142" x2="115" y2="200" stroke="#9E7369" stroke-width="1.4"/>',
+      '<line x1="181" y1="142" x2="181" y2="200" stroke="#9E7369" stroke-width="1.4"/>',
+      '<line x1="459" y1="142" x2="459" y2="200" stroke="#9E7369" stroke-width="1.4"/>',
+      '<line x1="525" y1="142" x2="525" y2="200" stroke="#9E7369" stroke-width="1.4"/>',
+      // 中央宏伟格栅门廊（致敬美院空间韵律）
+      '<rect x="206" y="64" width="228" height="182" rx="4" fill="#ECE6DC" stroke="#BFB5A6" stroke-width="2"/>',
+      '<rect x="192" y="52" width="256" height="16" rx="3" fill="#756482"/>',
+      '<rect x="204" y="68" width="232" height="6" fill="#B69B74"/>',
+      // 匾额（明确虚拟学堂，不复制官方印章）
+      '<rect x="228" y="80" width="184" height="32" rx="6" fill="#53455F" stroke="#B69B74" stroke-width="1.6"/>',
+      '<text x="320" y="101" text-anchor="middle" font-size="13.5" font-weight="700" letter-spacing="1.5" fill="#F7F1E5">虚拟清华美院 · 艺堂</text>',
+      // 门廊四柱
+      '<rect x="218" y="118" width="16" height="128" fill="#FAF8F4" stroke="#CFC6B8" stroke-width="1.4"/>',
+      '<rect x="248" y="118" width="14" height="128" fill="#FAF8F4" stroke="#CFC6B8" stroke-width="1.4"/>',
+      '<rect x="378" y="118" width="14" height="128" fill="#FAF8F4" stroke="#CFC6B8" stroke-width="1.4"/>',
+      '<rect x="406" y="118" width="16" height="128" fill="#FAF8F4" stroke="#CFC6B8" stroke-width="1.4"/>',
+      // 门廊内温暖光影与可开合朱灰双门
+      '<rect x="268" y="128" width="104" height="118" rx="4" fill="#63535E"/>',
+      '<ellipse cx="320" cy="196" rx="92" ry="72" fill="url(#ag-glow)"/>',
+      `<rect x="272" y="132" width="96" height="114" rx="2" fill="${isOpen ? '#F4E3C1' : '#7E6568'}"/>`,
+      `<rect x="${leftDoorX}" y="134" width="46" height="112" rx="2" fill="#8C5D55" stroke="#5E3C36" stroke-width="1.4"/>`,
+      `<rect x="${rightDoorX}" y="134" width="46" height="112" rx="2" fill="#8C5D55" stroke="#5E3C36" stroke-width="1.4"/>`,
+      '<circle cx="' + (leftDoorX + 36) + '" cy="192" r="3.2" fill="#DEC491"/>',
+      '<circle cx="' + (rightDoorX + 10) + '" cy="192" r="3.2" fill="#DEC491"/>',
+      // 拾级而上的大台阶与前庭广场
+      '<rect x="186" y="246" width="268" height="12" rx="2" fill="#DDD5C8" stroke="#C5BBAE" stroke-width="1"/>',
+      '<rect x="164" y="258" width="312" height="13" rx="2" fill="#D4CBC0" stroke="#BDB2A4" stroke-width="1"/>',
+      '<rect x="138" y="271" width="364" height="15" rx="2" fill="#C9BFB2"/>',
+      '<rect x="0" y="286" width="640" height="24" fill="#BFB5A8"/>',
+      // 紫荆花簇点缀
+      '<circle cx="148" cy="240" r="14" fill="#A88FA9"/>',
+      '<circle cx="164" cy="246" r="11" fill="#BA9EBB"/>',
+      '<circle cx="492" cy="240" r="14" fill="#A88FA9"/>',
+      '<circle cx="476" cy="246" r="11" fill="#BA9EBB"/>',
+      // 底部小角标
+      '<rect x="14" y="14" width="136" height="24" rx="12" fill="rgba(54,49,56,0.72)"/>',
+      '<text x="82" y="30" text-anchor="middle" font-size="11" font-weight="600" fill="#FAF8F4">原创虚拟校门插画</text>',
+      '</svg>'
+    ].join('');
+  }
+
+  // 20 只审美迷障怪原创 SVG（idle / hit / purified 三态）
+  function renderMonsterSvg(levelId, mood, size) {
+    const idx = Math.max(0, Math.min(19, (Number(levelId) || 1) - 1));
+    const st = MONSTER_STYLES[idx];
+    const px = Number.isFinite(Number(size)) && Number(size) > 0 ? Math.round(Number(size)) : 64;
+    const isPurified = mood === 'purified';
+    const isHit = mood === 'hit';
+    const bodyColor = isPurified ? '#8DA89F' : (isHit ? '#C28A80' : st.body);
+
+    let silhouette = `<path d="M16,46 Q14,18 32,14 Q50,18 48,46 Q40,54 32,52 Q24,54 16,46 Z" fill="${bodyColor}" stroke="#3A353B" stroke-width="2"/>`;
+    if (st.shape === 'square') {
+      silhouette = `<rect x="14" y="16" width="36" height="34" rx="10" fill="${bodyColor}" stroke="#3A353B" stroke-width="2"/>`;
+    } else if (st.shape === 'spiky') {
+      silhouette = `<polygon points="32,8 40,20 52,18 46,32 52,46 38,44 32,54 26,44 12,46 18,32 12,18 24,20" fill="${bodyColor}" stroke="#3A353B" stroke-width="1.8"/>`;
+    } else if (st.shape === 'diamond') {
+      silhouette = `<polygon points="32,10 52,32 32,52 12,32" fill="${bodyColor}" stroke="#3A353B" stroke-width="2"/>`;
+    } else if (st.shape === 'tilt') {
+      silhouette = `<rect x="15" y="16" width="34" height="34" rx="9" fill="${bodyColor}" stroke="#3A353B" stroke-width="2" transform="rotate(-10 32 33)"/>`;
+    } else if (st.shape === 'crown') {
+      silhouette = `<path d="M14,48 L12,20 L23,28 L32,12 L41,28 L52,20 L50,48 Z" fill="${bodyColor}" stroke="#DEC48F" stroke-width="2.2"/>`;
+    }
+
+    const eyes = isPurified
+      ? '<path d="M22,31 Q26,26 30,31 M34,31 Q38,26 42,31" fill="none" stroke="#FAF8F4" stroke-width="2.4" stroke-linecap="round"/>'
+      : (isHit
+        ? '<path d="M22,27 L28,33 M28,27 L22,33 M36,27 L42,33 M42,27 L36,33" stroke="#FAF8F4" stroke-width="2.2" stroke-linecap="round"/>'
+        : '<circle cx="25" cy="30" r="4" fill="#FAF8F4"/><circle cx="39" cy="30" r="4" fill="#FAF8F4"/><circle cx="26" cy="30" r="2" fill="#3A353B"/><circle cx="40" cy="30" r="2" fill="#3A353B"/>');
+
+    const mouth = isPurified
+      ? '<path d="M25,40 Q32,46 39,40" fill="none" stroke="#FAF8F4" stroke-width="2.2" stroke-linecap="round"/>'
+      : (isHit
+        ? '<ellipse cx="32" cy="41" rx="5" ry="3.5" fill="#3A353B"/>'
+        : '<path d="M25,42 Q32,37 39,42" fill="none" stroke="#3A353B" stroke-width="2" stroke-linecap="round"/>');
+
+    const halo = isPurified
+      ? '<ellipse cx="32" cy="8" rx="12" ry="3.2" fill="none" stroke="#D5B97F" stroke-width="2"/>'
+      : `<circle cx="20" cy="14" r="4" fill="${st.horn}"/><circle cx="44" cy="14" r="4" fill="${st.horn}"/>`;
+
+    return [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 64 60" role="img" aria-label="第${idx + 1}关审美迷障怪">`,
+      halo,
+      silhouette,
+      `<circle cx="20" cy="37" r="3" fill="${st.cheek}" fill-opacity="0.45"/>`,
+      `<circle cx="44" cy="37" r="3" fill="${st.cheek}" fill-opacity="0.45"/>`,
+      eyes,
+      mouth,
+      '</svg>'
+    ].join('');
+  }
+
+  function renderBadgeSvg(levelId, size) {
+    const numId = Number(levelId);
+    const design = BADGE_DESIGNS[numId];
+    if (!design) {
+      throw new Error(`未知徽章 ID: ${levelId}`);
+    }
+    const px = Number.isFinite(Number(size)) && Number(size) > 0 ? Math.round(Number(size)) : 56;
+    return [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 48 48" role="img" aria-label="第${numId}关虚拟标志">`,
+      `<circle cx="24" cy="24" r="22" fill="${design.bg}" stroke="${design.rim}" stroke-width="2.4"/>`,
+      `<circle cx="24" cy="24" r="18.2" fill="none" stroke="${design.rim}" stroke-opacity="0.42" stroke-width="1" stroke-dasharray="2.5 2"/>`,
+      design.motif,
+      '</svg>'
+    ].join('');
+  }
+
+  ArtQuestRPG.DISCLAIMER_TEXT = DISCLAIMER_TEXT;
+  ArtQuestRPG.CERT_DISCLAIMER_TEXT = CERT_DISCLAIMER_TEXT;
+  ArtQuestRPG.MORANDI = MORANDI;
+  ArtQuestRPG.PHASES = PHASES;
+  ArtQuestRPG.DIMENSIONS = DIMENSIONS;
+  ArtQuestRPG.MECHANIC_TYPES = MECHANIC_TYPES;
+  ArtQuestRPG.SCENE_PRESETS = SCENE_PRESETS;
+  ArtQuestRPG.RANK_LADDER = RANK_LADDER;
+  ArtQuestRPG.CERTIFICATE_FRAMES = CERTIFICATE_FRAMES;
+  ArtQuestRPG.validateLevelSchema = validateLevelSchema;
+  ArtQuestRPG.registerLevels = registerLevels;
+  ArtQuestRPG.getAllLevels = getAllLevels;
+  ArtQuestRPG.getLevelById = getLevelById;
+  ArtQuestRPG.getPhaseById = getPhaseById;
+  ArtQuestRPG.getDimensionMeta = getDimensionMeta;
+  ArtQuestRPG.getRankByClearedCount = getRankByClearedCount;
+  ArtQuestRPG.getLevelTargetRank = getLevelTargetRank;
+  ArtQuestRPG.getFrameTheme = getFrameTheme;
+  ArtQuestRPG.buildCertificateCode = buildCertificateCode;
+  ArtQuestRPG.buildLevelCertificate = buildLevelCertificate;
+  ArtQuestRPG.renderAcademyGateSvg = renderAcademyGateSvg;
+  ArtQuestRPG.renderMonsterSvg = renderMonsterSvg;
+  ArtQuestRPG.renderBadgeSvg = renderBadgeSvg;
+})(typeof globalThis !== 'undefined' ? globalThis : window);

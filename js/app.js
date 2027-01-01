@@ -1,0 +1,1231 @@
+(function (root) {
+  'use strict';
+
+  const RPG = root.ArtQuestRPG;
+  if (!RPG || !RPG.Storage || !RPG.AtlasRank || !RPG.BattleStage || !RPG.Sound) {
+    throw new Error('缺少前置模块：请确认 8 个脚本按顺序加载');
+  }
+
+  const Storage = RPG.Storage;
+  const Atlas = RPG.AtlasRank;
+  const Stage = RPG.BattleStage;
+  const Sound = RPG.Sound;
+
+  const DOMAIN_META = Object.freeze({
+    color: { name: '色彩', total: 4 },
+    composition: { name: '构图', total: 4 },
+    expression: { name: '视觉表达', total: 4 },
+    daily: { name: '日常审美', total: 3 },
+    history: { name: '院史', total: 2 }
+  });
+
+  const appState = {
+    save: Storage.loadState(),
+    activeTab: 'campus',
+    activePhase: 1,
+    selectedAtlasNodeId: 'color_temp',
+    inBattle: false,
+    battleLevelId: 1,
+    battleAttempt: null,
+    battleHintsUsed: 0,
+    battleWrongTries: 0,
+    battleBossHp: 100,
+    battleBossMood: 'idle',
+    battleClearedThisRun: false,
+    battleMount: null,
+    certLevelId: 1,
+    certRewardExp: 0,
+    certRewardCoins: 0,
+    dungeonActiveId: null,
+    dungeonRoundIdx: 0,
+    dungeonMistakes: 0,
+    dungeonFinished: false,
+    dungeonFeedback: '',
+    dungeonFeedbackHit: false,
+    gateAnimOpen: false,
+    toastTimer: null,
+    popTimer: null
+  };
+
+  function byId(id) {
+    return document.getElementById(id);
+  }
+
+  function escapeHtml(text) {
+    return String(text === null || text === undefined ? '' : text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function renderStars(count) {
+    const safe = Math.max(0, Math.min(3, Number(count) || 0));
+    return '★'.repeat(safe) + '☆'.repeat(3 - safe);
+  }
+
+  function persist() {
+    appState.save = Storage.saveState(appState.save);
+  }
+
+  function showToast(message) {
+    const el = byId('rpg-toast');
+    if (!el) return;
+    el.textContent = message;
+    el.hidden = false;
+    if (appState.toastTimer) {
+      clearTimeout(appState.toastTimer);
+    }
+    appState.toastTimer = setTimeout(function () {
+      el.hidden = true;
+    }, 2400);
+  }
+
+  function openModal(modalId) {
+    const el = byId(modalId);
+    if (el) {
+      el.hidden = false;
+    }
+  }
+
+  function closeModal(modalId) {
+    const el = byId(modalId);
+    if (el) {
+      el.hidden = true;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 顶部状态栏 & 底部导航
+  // ---------------------------------------------------------------------------
+
+  function renderTopBar() {
+    const clearedCount = appState.save.clearedIds.length;
+    const rank = RPG.getRankByClearedCount(clearedCount);
+    const shortName = rank.rankName.replace(/（.*）/, '');
+    const pct = Math.min(100, Math.round((clearedCount / 20) * 100));
+
+    byId('hud-rank-badge').textContent = shortName;
+    byId('hud-exp-text').textContent = `EXP ${appState.save.exp}`;
+    byId('hud-exp-fill').style.width = `${pct}%`;
+    const track = byId('hud-exp-fill').parentElement;
+    if (track) {
+      track.setAttribute('aria-valuenow', String(pct));
+    }
+    byId('hud-coins').textContent = `🪙 ${appState.save.coins}`;
+
+    const sndOn = Boolean(appState.save.soundEnabled);
+    const sndBtn = byId('btn-sound-toggle');
+    sndBtn.textContent = sndOn ? '🔊' : '🔇';
+    sndBtn.setAttribute('aria-pressed', sndOn ? 'true' : 'false');
+  }
+
+  function switchTab(tabId) {
+    appState.activeTab = tabId;
+    appState.inBattle = false;
+    byId('view-battle').hidden = true;
+    byId('view-hub').hidden = false;
+
+    const panels = document.querySelectorAll('[data-tab-panel]');
+    for (let i = 0; i < panels.length; i += 1) {
+      const p = panels[i];
+      const active = p.getAttribute('data-tab-panel') === tabId;
+      p.hidden = !active;
+      p.classList.toggle('is-active', active);
+    }
+
+    const navBtns = document.querySelectorAll('[data-nav-tab]');
+    for (let i = 0; i < navBtns.length; i += 1) {
+      const btn = navBtns[i];
+      const active = btn.getAttribute('data-nav-tab') === tabId;
+      btn.classList.toggle('is-active', active);
+      if (active) {
+        btn.setAttribute('aria-current', 'page');
+      } else {
+        btn.removeAttribute('aria-current');
+      }
+    }
+
+    if (tabId === 'campus') renderCampus();
+    if (tabId === 'atlas') renderAtlasTab();
+    if (tabId === 'rank') renderRankTab();
+    if (tabId === 'profile') renderProfileTab();
+
+    if (typeof root.scrollTo === 'function') {
+      root.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 1: 美院闯关
+  // ---------------------------------------------------------------------------
+
+  function getNextTargetLevelId() {
+    const clearedSet = new Set(appState.save.clearedIds);
+    for (let id = 1; id <= 20; id += 1) {
+      if (!clearedSet.has(id)) {
+        return id;
+      }
+    }
+    return 20;
+  }
+
+  function countTotalStars() {
+    let total = 0;
+    const keys = Object.keys(appState.save.levelRecords);
+    for (let i = 0; i < keys.length; i += 1) {
+      total += Number(appState.save.levelRecords[keys[i]].stars) || 0;
+    }
+    return total;
+  }
+
+  function renderCampus() {
+    const clearedCount = appState.save.clearedIds.length;
+    const rank = RPG.getRankByClearedCount(clearedCount);
+    const totalStars = countTotalStars();
+    const nextId = getNextTargetLevelId();
+
+    byId('campus-gate-hero').innerHTML = RPG.renderAcademyGateSvg({ doorsOpen: true });
+
+    byId('campus-stats-strip').innerHTML = [
+      `<span class="hero-stat-chip">职级：${escapeHtml(rank.rankName.replace(/（.*）/, ''))}</span>`,
+      `<span class="hero-stat-chip">通关：${clearedCount} / 20</span>`,
+      `<span class="hero-stat-chip">总星：★ ${totalStars} / 60</span>`
+    ].join('');
+
+    const ctaBtn = byId('btn-continue-battle');
+    if (clearedCount === 0) {
+      ctaBtn.textContent = '⚔️ 首战：破冰第 1 关';
+    } else if (clearedCount >= 20) {
+      ctaBtn.textContent = '🏆 院长巡礼：重战第 20 关刷星';
+    } else {
+      ctaBtn.textContent = `⚔️ 继续讨伐第 ${nextId} 关`;
+    }
+
+    // 4 期分段切换胶囊
+    const phaseHtml = RPG.PHASES.map(function (p) {
+      const active = p.id === appState.activePhase;
+      return `<button type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" class="phase-pill rpg-touch${active ? ' is-active' : ''}" data-phase-id="${p.id}"><span>${escapeHtml(p.shortName)}</span><small>${escapeHtml(p.name)}</small></button>`;
+    }).join('');
+    byId('phase-tabs').innerHTML = phaseHtml;
+
+    const phaseBtns = byId('phase-tabs').querySelectorAll('[data-phase-id]');
+    for (let i = 0; i < phaseBtns.length; i += 1) {
+      phaseBtns[i].addEventListener('click', function () {
+        appState.activePhase = Number(this.getAttribute('data-phase-id'));
+        Sound.playTap();
+        renderCampus();
+      });
+    }
+
+    // 当期 5 只关卡怪
+    const levels = RPG.getAllLevels().filter(function (lv) {
+      return lv.phase === appState.activePhase;
+    });
+    const listHtml = levels.map(function (lv) {
+      const rec = appState.save.levelRecords[String(lv.id)];
+      const cleared = appState.save.clearedIds.includes(lv.id);
+      const unlocked = lv.id <= appState.save.highestUnlocked;
+      const stars = rec ? rec.stars : 0;
+      const mood = cleared ? 'purified' : 'idle';
+      const dim = RPG.getDimensionMeta(lv.dimension);
+
+      const statusClass = cleared ? ' is-cleared' : (unlocked ? '' : ' is-locked');
+      const btnHtml = !unlocked
+        ? `<button type="button" class="boss-card-btn is-locked rpg-touch" disabled>🔒 待解锁</button>`
+        : `<button type="button" class="boss-card-btn${cleared ? ' is-replay' : ''} rpg-touch" data-start-level="${lv.id}">${cleared ? '重战刷星' : '⚔️ 讨伐'}</button>`;
+
+      return [
+        `<article class="boss-card${statusClass}">`,
+        `<div class="boss-card-avatar">${RPG.renderMonsterSvg(lv.id, mood, 48)}</div>`,
+        '<div class="boss-card-body">',
+        '<div class="boss-card-top">',
+        `<span class="lv-num-tag">第${lv.id}关 · ${escapeHtml(dim.name)}</span>`,
+        `<span class="boss-card-title">${escapeHtml(lv.title)}</span>`,
+        '</div>',
+        '<div class="boss-card-sub">',
+        `<span>${cleared ? '已净化' : '迷障怪'}：${escapeHtml(lv.bossName)}</span>`,
+        `<span class="star-text" aria-label="${stars}星">${renderStars(stars)}</span>`,
+        '</div>',
+        '</div>',
+        btnHtml,
+        '</article>'
+      ].join('');
+    }).join('');
+    byId('level-list').innerHTML = listHtml;
+
+    const startBtns = byId('level-list').querySelectorAll('[data-start-level]');
+    for (let i = 0; i < startBtns.length; i += 1) {
+      startBtns[i].addEventListener('click', function () {
+        const lid = Number(this.getAttribute('data-start-level'));
+        Sound.playTap();
+        startBattle(lid);
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 2: 图谱副本
+  // ---------------------------------------------------------------------------
+
+  function renderAtlasTab() {
+    const litIds = Atlas.computeLitNodeIds(appState.save);
+    const litSet = new Set(litIds);
+    byId('atlas-progress-pill').textContent = `${litIds.length} / 17`;
+
+    // 域满贯徽标
+    const domainCounts = { color: 0, composition: 0, expression: 0, daily: 0, history: 0 };
+    for (let i = 0; i < Atlas.ATLAS_NODES.length; i += 1) {
+      const node = Atlas.ATLAS_NODES[i];
+      if (node.status === 'active' && litSet.has(node.id)) {
+        domainCounts[node.group] = (domainCounts[node.group] || 0) + 1;
+      }
+    }
+    byId('atlas-domain-badges').innerHTML = Object.keys(DOMAIN_META).map(function (key) {
+      const meta = DOMAIN_META[key];
+      const cnt = domainCounts[key] || 0;
+      const full = cnt >= meta.total;
+      return `<span class="domain-badge${full ? ' is-full' : ''}">${full ? '★ ' : ''}${meta.name} ${cnt}/${meta.total}</span>`;
+    }).join('');
+
+    // 星图 SVG
+    byId('atlas-svg-wrap').innerHTML = Atlas.renderKnowledgeAtlasSvg(appState.save, appState.selectedAtlasNodeId);
+    const svgNodes = byId('atlas-svg-wrap').querySelectorAll('[data-node-id]');
+    for (let i = 0; i < svgNodes.length; i += 1) {
+      svgNodes[i].addEventListener('click', function () {
+        const nid = this.getAttribute('data-node-id');
+        if (nid) {
+          appState.selectedAtlasNodeId = nid;
+          Sound.playTap();
+          renderAtlasTab();
+        }
+      });
+    }
+
+    // 手机大拇指快捷节点胶囊（同时提供 [data-atlas-node]）
+    byId('atlas-node-pills').innerHTML = Atlas.ATLAS_NODES.map(function (node) {
+      const isLit = node.status === 'active' && litSet.has(node.id);
+      const isSel = node.id === appState.selectedAtlasNodeId;
+      const isPend = node.status !== 'active';
+      return `<button type="button" class="atlas-chip${isLit ? ' is-lit' : ''}${isSel ? ' is-selected' : ''}${isPend ? ' is-pending' : ''}" data-atlas-node="${escapeHtml(node.id)}">${isLit ? '✦ ' : ''}${escapeHtml(node.shortLabel)}</button>`;
+    }).join('');
+    const pillBtns = byId('atlas-node-pills').querySelectorAll('[data-atlas-node]');
+    for (let i = 0; i < pillBtns.length; i += 1) {
+      pillBtns[i].addEventListener('click', function () {
+        appState.selectedAtlasNodeId = this.getAttribute('data-atlas-node');
+        Sound.playTap();
+        renderAtlasTab();
+      });
+    }
+
+    // 节点详情卡
+    const selNode = Atlas.getAtlasNodeById(appState.selectedAtlasNodeId) || Atlas.ATLAS_NODES[0];
+    const selLit = selNode.status === 'active' && litSet.has(selNode.id);
+    const statusLabel = selNode.status !== 'active' ? '待核实来源' : (selLit ? '已点亮' : '未点亮');
+    const chipCls = selNode.status !== 'active' ? '' : (selLit ? ' is-gold' : '');
+    byId('atlas-node-detail').innerHTML = [
+      `<div class="atlas-detail-title"><span>${escapeHtml(selNode.label)}</span><span class="meta-chip${chipCls}">${statusLabel}</span></div>`,
+      `<p class="atlas-detail-summary">${escapeHtml(selNode.summary)}</p>`,
+      `<p class="atlas-detail-source">来源：${escapeHtml(selNode.source)}</p>`
+    ].join('');
+
+    // 虚拟同窗声明与卡片
+    byId('classmate-disclaimer').textContent = Atlas.VIRTUAL_CLASSMATE_DISCLAIMER;
+    byId('classmate-cards').innerHTML = Atlas.VIRTUAL_CLASSMATES.map(function (mate) {
+      return [
+        `<div class="classmate-card" style="background:${mate.softBg}; border-color:${mate.color}55;">`,
+        `<div class="classmate-name">${escapeHtml(mate.name)}</div>`,
+        `<div class="classmate-role">${escapeHtml(mate.roleLabel)}</div>`,
+        `<div style="margin-top:3px;color:var(--ink-muted);">专长：${escapeHtml(mate.specialty)}</div>`,
+        '</div>'
+      ].join('');
+    }).join('');
+
+    // 5 座无限刷副本
+    byId('dungeon-list').innerHTML = Atlas.SIDE_DUNGEONS.map(function (d) {
+      const rec = appState.save.dungeonRecords[d.id];
+      const clears = rec ? rec.clears : 0;
+      return [
+        '<article class="dungeon-card">',
+        `<div class="dungeon-emblem" style="background:${d.monsterColor};">盾</div>`,
+        '<div class="dungeon-body">',
+        `<div class="dungeon-name">${escapeHtml(d.name)} · ${escapeHtml(d.bossName)}</div>`,
+        `<div class="dungeon-sub">已破 ${clears} 次 · 奖 +${d.rewardExp}EXP / +${d.rewardCoins}币</div>`,
+        '</div>',
+        `<button type="button" class="dungeon-go-btn rpg-touch" data-start-dungeon="${escapeHtml(d.id)}">开战</button>`,
+        '</article>'
+      ].join('');
+    }).join('');
+
+    const dBtns = byId('dungeon-list').querySelectorAll('[data-start-dungeon]');
+    for (let i = 0; i < dBtns.length; i += 1) {
+      dBtns[i].addEventListener('click', function () {
+        const did = this.getAttribute('data-start-dungeon');
+        Sound.playTap();
+        openDungeon(did);
+      });
+    }
+
+    // 4 条已核实院史
+    byId('history-note').textContent = Atlas.HISTORY_VERIFICATION_NOTE;
+    byId('history-list').innerHTML = Atlas.VERIFIED_HISTORY_FACTS.map(function (f) {
+      return [
+        '<div class="history-item">',
+        `<div><span class="history-year">${escapeHtml(f.year)}</span><strong>${escapeHtml(f.title)}</strong></div>`,
+        `<div style="margin-top:3px;color:var(--ink);">${escapeHtml(f.summary)}</div>`,
+        `<div class="history-src">出处：${escapeHtml(f.source)}</div>`,
+        '</div>'
+      ].join('');
+    }).join('');
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3 回合破盾副本弹窗
+  // ---------------------------------------------------------------------------
+
+  function pickMateForDungeon(dungeon) {
+    if (dungeon.dimension === 'color' || dungeon.dimension === 'daily') {
+      return Atlas.VIRTUAL_CLASSMATES[0];
+    }
+    return Atlas.VIRTUAL_CLASSMATES[1];
+  }
+
+  function openDungeon(dungeonId) {
+    const d = Atlas.getDungeonById(dungeonId);
+    if (!d) return;
+    appState.dungeonActiveId = dungeonId;
+    appState.dungeonRoundIdx = 0;
+    appState.dungeonMistakes = 0;
+    appState.dungeonFinished = false;
+    appState.dungeonFeedback = '';
+    appState.dungeonFeedbackHit = false;
+    renderDungeonModal();
+    openModal('modal-dungeon');
+  }
+
+  function renderDungeonModal() {
+    const d = Atlas.getDungeonById(appState.dungeonActiveId);
+    if (!d) return;
+    const mate = pickMateForDungeon(d);
+    byId('dungeon-modal-title').textContent = `${d.name} · ${d.bossName}`;
+
+    if (appState.dungeonFinished) {
+      const isPerfect = appState.dungeonMistakes === 0;
+      const litIds = Atlas.computeLitNodeIds(appState.save);
+      const relatedNodes = Atlas.ATLAS_NODES.filter(function (n) {
+        return n.unlockDungeonIds.includes(d.id) && litIds.includes(n.id);
+      }).map(function (n) { return n.label; }).join('、');
+
+      byId('dungeon-modal-body').innerHTML = [
+        '<div class="dungeon-shields"><div class="shield-cell is-broken"></div><div class="shield-cell is-broken"></div><div class="shield-cell is-broken"></div></div>',
+        `<div class="dungeon-mate-bubble" style="background:${mate.softBg};"><strong>${escapeHtml(mate.name)}（虚构虚拟同学）：</strong>${escapeHtml(mate.celebrate)}</div>`,
+        '<p class="dungeon-prompt" style="text-align:center;">💥 3 盾全破！副本通关！</p>',
+        '<div class="cert-reward-row">',
+        `<span class="meta-chip is-purple">+${d.rewardExp} EXP</span>`,
+        `<span class="meta-chip is-gold">+${d.rewardCoins} 虚拟金币</span>`,
+        isPerfect ? '<span class="meta-chip is-sage">完美零失误 +40 排行分</span>' : '<span class="meta-chip">已通关 +80 排行分</span>',
+        '</div>',
+        relatedNodes ? `<p class="notice-strip" style="text-align:center;">已点亮图谱节点：<strong>${escapeHtml(relatedNodes)}</strong></p>` : '',
+        '<div class="cert-btn-row">',
+        '<button type="button" class="soft-btn rpg-touch" id="btn-dg-retry">再刷一次</button>',
+        '<button type="button" class="primary-cta rpg-touch" id="btn-dg-done">收下战利品</button>',
+        '</div>'
+      ].join('');
+
+      byId('btn-dg-retry').addEventListener('click', function () {
+        openDungeon(d.id);
+      });
+      byId('btn-dg-done').addEventListener('click', function () {
+        closeModal('modal-dungeon');
+        renderAtlasTab();
+      });
+      return;
+    }
+
+    const round = d.rounds[appState.dungeonRoundIdx];
+    const shieldsHtml = [0, 1, 2].map(function (idx) {
+      return `<div class="shield-cell${idx < appState.dungeonRoundIdx ? ' is-broken' : ''}" aria-label="${idx < appState.dungeonRoundIdx ? '已击破护盾' : '剩余护盾'}"></div>`;
+    }).join('');
+
+    const optsHtml = round.options.map(function (opt) {
+      return `<button type="button" class="dungeon-opt-btn rpg-touch" data-dg-opt="${escapeHtml(opt.id)}">${escapeHtml(opt.label)}</button>`;
+    }).join('');
+
+    const fbHtml = appState.dungeonFeedback
+      ? `<p class="dungeon-feedback ${appState.dungeonFeedbackHit ? 'is-hit' : 'is-miss'}">${escapeHtml(appState.dungeonFeedback)}</p>`
+      : '';
+
+    byId('dungeon-modal-body').innerHTML = [
+      `<div class="dungeon-shields">${shieldsHtml}</div>`,
+      `<div class="dungeon-mate-bubble" style="background:${mate.softBg};"><strong>${escapeHtml(mate.name)}（虚构虚拟同学）：</strong>${escapeHtml(appState.dungeonRoundIdx === 0 ? mate.greeting : mate.encourage)}</div>`,
+      `<div class="meta-chip is-purple" style="display:inline-block;margin-bottom:6px;">${escapeHtml(round.roundTitle)} · ${escapeHtml(round.shieldName)}</div>`,
+      `<p class="dungeon-prompt">${escapeHtml(round.prompt)}</p>`,
+      `<div class="dungeon-options">${optsHtml}</div>`,
+      fbHtml
+    ].join('');
+
+    const optBtns = byId('dungeon-modal-body').querySelectorAll('[data-dg-opt]');
+    for (let i = 0; i < optBtns.length; i += 1) {
+      optBtns[i].addEventListener('click', function () {
+        const oid = this.getAttribute('data-dg-opt');
+        const picked = round.options.find(function (o) { return o.id === oid; });
+        if (!picked) return;
+        if (picked.isCorrect) {
+          Sound.playHint();
+          appState.dungeonFeedbackHit = true;
+          appState.dungeonFeedback = picked.feedback;
+          appState.dungeonRoundIdx += 1;
+          if (appState.dungeonRoundIdx >= d.rounds.length) {
+            const isPerfect = appState.dungeonMistakes === 0;
+            appState.save = Storage.recordDungeonClear(appState.save, d.id, isPerfect, d.rewardExp, d.rewardCoins);
+            persist();
+            renderTopBar();
+            Sound.playBossDefeat(false);
+            appState.dungeonFinished = true;
+          }
+        } else {
+          Sound.playShieldBlock();
+          appState.dungeonMistakes += 1;
+          appState.dungeonFeedbackHit = false;
+          appState.dungeonFeedback = `🛡️ 护盾格挡：${picked.feedback}（可重选）`;
+        }
+        renderDungeonModal();
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 3: 任务排行 & 毕业兑币 & 画框装扮坊
+  // ---------------------------------------------------------------------------
+
+  function renderRankTab() {
+    // A. 任务池
+    const quests = Atlas.evaluateQuests(appState.save);
+    byId('quest-list').innerHTML = quests.map(function (q) {
+      const cls = q.claimable ? ' is-claimable' : (q.claimed ? ' is-claimed' : '');
+      let actionHtml = `<span class="quest-btn">${q.progress}/${q.target}</span>`;
+      if (q.claimed) {
+        actionHtml = '<span class="quest-btn">已领取</span>';
+      } else if (q.claimable) {
+        actionHtml = `<button type="button" class="quest-btn is-ready rpg-touch" data-claim-quest="${escapeHtml(q.id)}">🎁 领 +${q.rewardExp}EXP +${q.rewardCoins}币</button>`;
+      }
+      return [
+        `<article class="quest-item${cls}">`,
+        '<div class="quest-main">',
+        `<div class="quest-title"><span>${escapeHtml(q.title)}</span><span class="meta-chip">${escapeHtml(q.category)}</span></div>`,
+        `<p class="quest-desc">${escapeHtml(q.desc)}</p>`,
+        `<div class="quest-prog">进度：${q.progress} / ${q.target} · 奖励 ${q.rewardExp}EXP / ${q.rewardCoins}币</div>`,
+        '</div>',
+        actionHtml,
+        '</article>'
+      ].join('');
+    }).join('');
+
+    const claimBtns = byId('quest-list').querySelectorAll('[data-claim-quest]');
+    for (let i = 0; i < claimBtns.length; i += 1) {
+      claimBtns[i].addEventListener('click', function () {
+        const qid = this.getAttribute('data-claim-quest');
+        const q = Atlas.getQuestById(qid);
+        if (!q) return;
+        try {
+          appState.save = Storage.claimQuestReward(appState.save, q.id, q.rewardExp, q.rewardCoins);
+          persist();
+          Sound.playCoin();
+          renderTopBar();
+          renderRankTab();
+          showToast(`已领取「${q.title}」：+${q.rewardExp}EXP +${q.rewardCoins}币`);
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    }
+
+    // B. 离线排行榜
+    const board = Atlas.buildLeaderboard(appState.save);
+    const bd = board.breakdown;
+    byId('ranking-disclaimer').textContent = board.disclaimer;
+    byId('score-breakdown').innerHTML = [
+      `<div class="score-pill"><span>主线星级分</span><strong>${bd.mainStarScore}</strong></div>`,
+      `<div class="score-pill"><span>支线副本分</span><strong>${bd.dungeonScore}</strong></div>`,
+      `<div class="score-pill"><span>图谱点亮分</span><strong>${bd.atlasScore}</strong></div>`,
+      `<div class="score-pill"><span>任务悬赏分</span><strong>${bd.questScore}</strong></div>`
+    ].join('');
+
+    byId('leaderboard-list').innerHTML = board.entries.map(function (entry) {
+      return [
+        `<div class="lb-row${entry.isPlayer ? ' is-player' : ''}">`,
+        `<div class="lb-rank">${entry.rank}</div>`,
+        '<div class="lb-body">',
+        `<div class="lb-name">${escapeHtml(entry.name)}</div>`,
+        `<span class="lb-tag">${escapeHtml(entry.badgeLabel)} · ${escapeHtml(entry.summary)}</span>`,
+        '</div>',
+        `<div class="lb-score">${entry.totalScore}</div>`,
+        '</div>'
+      ].join('');
+    }).join('');
+
+    // C. 毕业兑币 & 画框装扮坊
+    byId('coin-disclaimer').textContent = Atlas.COIN_DISCLAIMER;
+    const isGrad = appState.save.clearedIds.length >= 20;
+    const availPts = Math.max(0, appState.save.exp - appState.save.exchangedPoints);
+    const canExchange = isGrad && availPts >= Storage.POST_GRAD_COST_POINTS;
+
+    byId('postgrad-exchange-box').innerHTML = [
+      `<div class="exchange-meta">${isGrad ? '🎓 已满 20 关毕业' : `当前已通关 ${appState.save.clearedIds.length}/20 关（满 20 关解锁）`} · 可用活跃分：<strong>${availPts}</strong></div>`,
+      `<button type="button" class="soft-btn is-gold rpg-touch" id="btn-exchange-coins"${canExchange ? '' : ' disabled'}>每 100 活跃分试行换 10 枚虚拟金币</button>`
+    ].join('');
+
+    byId('btn-exchange-coins').addEventListener('click', function () {
+      try {
+        appState.save = Storage.exchangePostGradCoins(appState.save, availPts);
+        persist();
+        Sound.playCoin();
+        renderTopBar();
+        renderRankTab();
+        showToast('兑换成功！获得 +10 枚虚拟游戏金币');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    byId('frame-shop-list').innerHTML = RPG.CERTIFICATE_FRAMES.map(function (frame) {
+      const unlocked = appState.save.unlockedFrames.includes(frame.id);
+      const equipped = appState.save.equippedFrame === frame.id;
+      let btnText = `解锁 (${frame.cost}币)`;
+      let btnCls = 'soft-btn is-gold rpg-touch';
+      let disabled = appState.save.coins < frame.cost;
+      if (equipped) {
+        btnText = '使用中';
+        btnCls = 'soft-btn rpg-touch';
+        disabled = true;
+      } else if (unlocked) {
+        btnText = '装备';
+        btnCls = 'soft-btn is-primary rpg-touch';
+        disabled = false;
+      }
+      return [
+        '<div class="frame-item">',
+        `<div class="frame-swatch" style="border-color:${frame.border};background:${frame.bg};"></div>`,
+        '<div class="frame-body">',
+        `<div class="frame-name">${escapeHtml(frame.name)}</div>`,
+        `<div class="frame-cost">${frame.cost === 0 ? '默认赠送' : `需 ${frame.cost} 虚拟金币`}</div>`,
+        '</div>',
+        `<button type="button" class="${btnCls}" data-frame-id="${escapeHtml(frame.id)}"${disabled ? ' disabled' : ''}>${btnText}</button>`,
+        '</div>'
+      ].join('');
+    }).join('');
+
+    const frameBtns = byId('frame-shop-list').querySelectorAll('[data-frame-id]');
+    for (let i = 0; i < frameBtns.length; i += 1) {
+      frameBtns[i].addEventListener('click', function () {
+        const fid = this.getAttribute('data-frame-id');
+        try {
+          const wasUnlocked = appState.save.unlockedFrames.includes(fid);
+          appState.save = Storage.unlockOrEquipFrame(appState.save, fid);
+          persist();
+          Sound.playCoin();
+          renderTopBar();
+          renderRankTab();
+          showToast(wasUnlocked ? '已更换证书画框' : '已解锁并装备新画框！');
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 4: 证书档案
+  // ---------------------------------------------------------------------------
+
+  function renderProfileTab() {
+    const clearedCount = appState.save.clearedIds.length;
+    const rank = RPG.getRankByClearedCount(clearedCount);
+    const frame = RPG.getFrameTheme(appState.save.equippedFrame);
+    const totalStars = countTotalStars();
+
+    byId('profile-summary-card').innerHTML = [
+      '<div class="profile-hero-top">',
+      `<div><div class="profile-rank-title">${escapeHtml(rank.rankFullTitle)}</div><div style="font-size:11.5px;color:var(--ink-muted);">当前画框：${escapeHtml(frame.name)}</div></div>`,
+      clearedCount >= 20 ? '<button type="button" class="soft-btn is-gold rpg-touch" id="btn-open-dean-wall">院长证</button>' : '',
+      '</div>',
+      '<div class="profile-stats-grid">',
+      `<div class="pstat-box"><div class="pstat-num">${clearedCount}/20</div><div class="pstat-label">主线通关</div></div>`,
+      `<div class="pstat-box"><div class="pstat-num">★ ${totalStars}</div><div class="pstat-label">总星数</div></div>`,
+      `<div class="pstat-box"><div class="pstat-num">${appState.save.coins}</div><div class="pstat-label">虚拟金币</div></div>`,
+      '</div>'
+    ].join('');
+
+    const deanBtn = byId('btn-open-dean-wall');
+    if (deanBtn) {
+      deanBtn.addEventListener('click', openDeanModal);
+    }
+
+    byId('cert-wall-meta').textContent = `${clearedCount} / 20`;
+    const levels = RPG.getAllLevels();
+    byId('cert-wall-grid').innerHTML = levels.map(function (lv) {
+      const rec = appState.save.levelRecords[String(lv.id)];
+      const unlocked = appState.save.clearedIds.includes(lv.id);
+      if (!unlocked) {
+        return [
+          '<div class="cert-tile is-locked">',
+          `<div style="font-size:24px;opacity:0.45;">🔒</div>`,
+          `<div class="cert-tile-title">第 ${lv.id} 关</div>`,
+          `<div class="cert-tile-sub">${escapeHtml(lv.title)}</div>`,
+          '</div>'
+        ].join('');
+      }
+      return [
+        `<button type="button" class="cert-tile is-unlocked rpg-touch" data-open-cert="${lv.id}" style="border-color:${frame.border};background:${frame.bg};">`,
+        RPG.renderBadgeSvg(lv.id, 44),
+        `<div class="cert-tile-title">第 ${lv.id} 关 · ${escapeHtml(lv.badgeName)}</div>`,
+        `<div class="cert-tile-sub"><span class="star-text">${renderStars(rec ? rec.stars : 1)}</span></div>`,
+        '</button>'
+      ].join('');
+    }).join('');
+
+    const certBtns = byId('cert-wall-grid').querySelectorAll('[data-open-cert]');
+    for (let i = 0; i < certBtns.length; i += 1) {
+      certBtns[i].addEventListener('click', function () {
+        const lid = Number(this.getAttribute('data-open-cert'));
+        openCertModal(lid, 0, 0, true);
+      });
+    }
+
+    byId('rank-ladder-list').innerHTML = RPG.RANK_LADDER.map(function (item) {
+      const reached = clearedCount >= item.clearedCount;
+      const isCur = clearedCount === item.clearedCount;
+      return [
+        `<div class="ladder-row${reached ? ' is-reached' : ''}${isCur ? ' is-current' : ''}">`,
+        `<span class="ladder-step">${item.clearedCount}关</span>`,
+        `<span style="flex:1;">${escapeHtml(item.rankFullTitle)}</span>`,
+        `<span>${isCur ? '当前' : (reached ? '✓' : '·')}</span>`,
+        '</div>'
+      ].join('');
+    }).join('');
+
+    const stStatus = Storage.getStatus();
+    const warnEl = byId('storage-warning');
+    if (stStatus.lastWarning) {
+      warnEl.textContent = stStatus.lastWarning;
+      warnEl.hidden = false;
+    } else {
+      warnEl.hidden = true;
+    }
+  }
+
+  function setProfileToast(msg, isError) {
+    const el = byId('profile-status-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('is-err', Boolean(isError));
+  }
+
+  // ---------------------------------------------------------------------------
+  // 独立打怪战斗视图
+  // ---------------------------------------------------------------------------
+
+  function startBattle(levelId) {
+    const lv = RPG.getLevelById(levelId);
+    appState.inBattle = true;
+    appState.battleLevelId = lv.id;
+    appState.battleAttempt = Stage.getInitialAttempt(lv);
+    appState.battleHintsUsed = 0;
+    appState.battleWrongTries = 0;
+    appState.battleBossHp = 100;
+    appState.battleBossMood = 'idle';
+    appState.battleClearedThisRun = false;
+    appState.activePhase = lv.phase;
+
+    byId('view-hub').hidden = true;
+    byId('view-battle').hidden = false;
+
+    const dim = RPG.getDimensionMeta(lv.dimension);
+    byId('battle-level-meta').textContent = `第 ${lv.id} 关 · ${dim.name}`;
+    byId('battle-boss-name').textContent = lv.bossName;
+    byId('battle-boss-taunt').textContent = lv.bossTaunt;
+    byId('battle-task-prompt').textContent = lv.taskPrompt;
+
+    byId('battle-hint-bubble').hidden = true;
+    byId('battle-hint-bubble').textContent = '';
+    byId('battle-feedback-bubble').hidden = true;
+    byId('battle-feedback-bubble').textContent = '';
+    byId('battle-feedback-bubble').className = 'battle-feedback-bubble';
+    byId('btn-battle-hint').textContent = '💡 提示 (0/2)';
+    byId('btn-battle-attack').disabled = false;
+    byId('btn-battle-attack').textContent = '⚔️ 发动审美破障';
+
+    syncBossVisual();
+
+    if (appState.battleMount && typeof appState.battleMount.destroy === 'function') {
+      appState.battleMount.destroy();
+    }
+    appState.battleMount = Stage.mount(
+      byId('battle-stage-mount'),
+      lv,
+      {
+        attempt: appState.battleAttempt,
+        showHints: false,
+        hintsUsed: 0
+      },
+      {
+        onAttemptChange: function (nextAttempt) {
+          appState.battleAttempt = nextAttempt;
+        }
+      }
+    );
+
+    if (typeof root.scrollTo === 'function') {
+      root.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }
+
+  function syncBossVisual() {
+    const lv = RPG.getLevelById(appState.battleLevelId);
+    byId('battle-boss-avatar').innerHTML = RPG.renderMonsterSvg(lv.id, appState.battleBossMood, 44);
+    byId('battle-boss-hp-text').textContent = `HP ${appState.battleBossHp}/100`;
+    byId('battle-boss-hp-fill').style.width = `${appState.battleBossHp}%`;
+    const track = byId('battle-boss-hp-fill').parentElement;
+    if (track) {
+      track.setAttribute('aria-valuenow', String(appState.battleBossHp));
+    }
+  }
+
+  function shakeBossBar() {
+    const bar = byId('battle-boss-bar');
+    bar.classList.remove('is-shake');
+    void bar.offsetWidth;
+    bar.classList.add('is-shake');
+  }
+
+  function handleBattleHint() {
+    const lv = RPG.getLevelById(appState.battleLevelId);
+    Sound.playHint();
+    if (appState.battleHintsUsed < lv.hints.length) {
+      appState.battleHintsUsed += 1;
+    }
+    const idx = Math.max(0, Math.min(lv.hints.length - 1, appState.battleHintsUsed - 1));
+    byId('btn-battle-hint').textContent = `💡 提示 (${appState.battleHintsUsed}/2)`;
+    const bubble = byId('battle-hint-bubble');
+    bubble.textContent = `提示 ${idx + 1}：${lv.hints[idx]}`;
+    bubble.hidden = false;
+
+    if (appState.battleMount && typeof appState.battleMount.update === 'function') {
+      appState.battleMount.update({
+        attempt: appState.battleAttempt,
+        showHints: true,
+        hintsUsed: appState.battleHintsUsed,
+        hintLevel: appState.battleHintsUsed
+      });
+    }
+  }
+
+  function handleBattleAttack() {
+    if (appState.battleClearedThisRun) {
+      openCertModal(appState.battleLevelId, appState.certRewardExp, appState.certRewardCoins, false);
+      return;
+    }
+    const lv = RPG.getLevelById(appState.battleLevelId);
+    const result = Stage.evaluateAttempt(lv, appState.battleAttempt);
+    const fb = byId('battle-feedback-bubble');
+    fb.hidden = false;
+
+    if (!result.passed) {
+      Sound.playShieldBlock();
+      appState.battleWrongTries += 1;
+      appState.battleBossMood = 'hit';
+      syncBossVisual();
+      shakeBossBar();
+      appState.save = Storage.recordFailedAttempt(appState.save, lv.id);
+      persist();
+      fb.className = 'battle-feedback-bubble is-block';
+      fb.textContent = `🛡️ 护盾格挡：${result.feedback}`;
+      setTimeout(function () {
+        if (!appState.battleClearedThisRun && appState.inBattle) {
+          appState.battleBossMood = 'idle';
+          syncBossVisual();
+        }
+      }, 420);
+      return;
+    }
+
+    // 破障暴击通关！
+    appState.battleClearedThisRun = true;
+    const prevExp = appState.save.exp;
+    const prevCoins = appState.save.coins;
+    const isReplay = appState.save.clearedIds.includes(lv.id);
+    appState.save = Storage.recordLevelClear(
+      appState.save,
+      lv.id,
+      appState.battleHintsUsed,
+      appState.battleWrongTries,
+      isReplay
+    );
+    persist();
+    const gainExp = appState.save.exp - prevExp;
+    const gainCoins = appState.save.coins - prevCoins;
+
+    appState.battleBossHp = 0;
+    appState.battleBossMood = 'purified';
+    syncBossVisual();
+    shakeBossBar();
+    renderTopBar();
+
+    fb.className = 'battle-feedback-bubble is-crit';
+    fb.textContent = '💥 审美暴击 -100 HP！';
+    byId('btn-battle-attack').disabled = true;
+
+    Sound.playBossDefeat(lv.id === 20);
+    if (appState.popTimer) {
+      clearTimeout(appState.popTimer);
+    }
+    appState.popTimer = setTimeout(function () {
+      openCertModal(lv.id, gainExp, gainCoins, false);
+    }, 260);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 证书“嘣！”弹窗 & 虚拟院长总策展纪念证
+  // ---------------------------------------------------------------------------
+
+  function openCertModal(levelId, rewardExp, rewardCoins, fromArchive) {
+    const lv = RPG.getLevelById(levelId);
+    const rec = appState.save.levelRecords[String(lv.id)];
+    const cert = RPG.buildLevelCertificate(lv, rec, appState.save.equippedFrame);
+    appState.certLevelId = lv.id;
+    appState.certRewardExp = rewardExp || 0;
+    appState.certRewardCoins = rewardCoins || 0;
+
+    const card = byId('cert-card-box');
+    card.style.borderColor = cert.frame.border;
+    card.style.background = cert.frame.bg;
+    card.classList.remove('is-pop');
+    void card.offsetWidth;
+    card.classList.add('is-pop');
+
+    byId('cert-milestone-banner').textContent = cert.milestoneMessage;
+
+    const rewardsHtml = fromArchive
+      ? '<span class="meta-chip is-purple">档案重看纪念证</span>'
+      : `<span class="meta-chip is-purple">+${appState.certRewardExp} EXP</span><span class="meta-chip is-gold">+${appState.certRewardCoins} 虚拟金币</span>`;
+
+    byId('cert-modal-body').innerHTML = [
+      '<div class="cert-badge-wrap">',
+      RPG.renderBadgeSvg(lv.id, 66),
+      `<div class="cert-code">${escapeHtml(cert.certificateCode)}</div>`,
+      `<h2 class="cert-main-title" id="cert-modal-title">${escapeHtml(cert.certificateTitle)}</h2>`,
+      `<div class="star-text" style="font-size:16px;" aria-label="${cert.stars}星">${renderStars(cert.stars)}</div>`,
+      `<div class="cert-rank-tag">${escapeHtml(cert.virtualRankTitle)} · ${escapeHtml(cert.knowledgeTitle)}</div>`,
+      '</div>',
+      `<div class="cert-reward-row">${rewardsHtml}</div>`,
+      `<p class="cert-disclaimer-line">${escapeHtml(RPG.CERT_DISCLAIMER_TEXT)}</p>`,
+      '<div class="cert-learn-card">',
+      `<p><strong>核心原理：</strong>${escapeHtml(lv.explanation.summary)}</p>`,
+      `<p><strong>生活即用：</strong>${escapeHtml(lv.explanation.dailyTip)}</p>`,
+      '<details class="studio-details">',
+      '<summary class="studio-summary" style="min-height:32px;font-size:12.5px;color:var(--purple-deep);"><span>展开美院小课堂</span><span>▾</span></summary>',
+      `<p style="margin-top:6px;color:var(--ink-muted);font-size:12px;">${escapeHtml(lv.explanation.deepNote)}</p>`,
+      '</details>',
+      '</div>'
+    ].join('');
+
+    const nextBtn = byId('btn-cert-next');
+    if (lv.id >= 20) {
+      nextBtn.textContent = '🎓 查看院长纪念证';
+    } else {
+      nextBtn.textContent = `下一关（第 ${lv.id + 1} 关）`;
+    }
+
+    Sound.playCertPop();
+    openModal('modal-cert');
+  }
+
+  function openDeanModal() {
+    const frame = RPG.getFrameTheme(appState.save.equippedFrame);
+    const totalStars = countTotalStars();
+    const litCount = Atlas.computeLitNodeIds(appState.save).length;
+    byId('dean-modal-body').innerHTML = [
+      '<div class="cert-badge-wrap">',
+      RPG.renderBadgeSvg(20, 74),
+      '<div class="cert-code">THAA-RPG-DEAN-GRAD-20</div>',
+      '<h3 class="cert-main-title">虚拟院长 · 总策展纪念证</h3>',
+      `<div class="cert-rank-tag">虚拟清华大学美术学院 · 虚拟美术学教授暨虚拟院长</div>`,
+      '</div>',
+      '<div class="cert-reward-row">',
+      `<span class="meta-chip is-sage">通关 20 / 20</span>`,
+      `<span class="meta-chip is-gold">总星 ★ ${totalStars} / 60</span>`,
+      `<span class="meta-chip is-purple">星图 ${litCount} / 17</span>`,
+      '</div>',
+      `<p class="notice-strip" style="text-align:center;">已使用画框：<strong>${escapeHtml(frame.name)}</strong></p>`,
+      `<p class="cert-disclaimer-line">${escapeHtml(RPG.DISCLAIMER_TEXT)}</p>`
+    ].join('');
+    Sound.playCertPop();
+    openModal('modal-dean');
+  }
+
+  // ---------------------------------------------------------------------------
+  // 开场入校大门仪式弹窗
+  // ---------------------------------------------------------------------------
+
+  function openGateModal(isReplay) {
+    appState.gateAnimOpen = false;
+    byId('gate-modal-svg').innerHTML = RPG.renderAcademyGateSvg({ doorsOpen: false });
+    byId('btn-gate-close').hidden = !isReplay;
+    byId('btn-gate-enter').disabled = false;
+    byId('btn-gate-enter').textContent = '🚪 推开美院大门 · 入学开战';
+    openModal('modal-gate');
+  }
+
+  function handleGateEnter() {
+    Sound.unlock();
+    Sound.playGateOpen();
+    appState.gateAnimOpen = true;
+    byId('gate-modal-svg').innerHTML = RPG.renderAcademyGateSvg({ doorsOpen: true });
+    byId('btn-gate-enter').disabled = true;
+    byId('btn-gate-enter').textContent = '✨ 大门开启，欢迎入学！';
+
+    setTimeout(function () {
+      appState.save.gateOpened = true;
+      persist();
+      closeModal('modal-gate');
+      renderCampus();
+    }, 480);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 事件绑定与启动
+  // ---------------------------------------------------------------------------
+
+  function renderDisclaimerModal() {
+    byId('disclaimer-modal-body').innerHTML = [
+      `<p class="notice-strip">${escapeHtml(RPG.DISCLAIMER_TEXT)}</p>`,
+      `<p class="notice-strip">${escapeHtml(RPG.CERT_DISCLAIMER_TEXT)}</p>`,
+      `<p class="notice-strip">${escapeHtml(Atlas.COIN_DISCLAIMER)}</p>`,
+      `<p class="notice-strip">${escapeHtml(Atlas.RANKING_DISCLAIMER)}</p>`,
+      `<p class="notice-strip">${escapeHtml(Atlas.VIRTUAL_CLASSMATE_DISCLAIMER)}</p>`
+    ].join('');
+  }
+
+  function copyTextFallback(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (err) {
+      ok = false;
+    }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function bindGlobalEvents() {
+    // 顶部按钮
+    byId('btn-sound-toggle').addEventListener('click', function () {
+      const next = Sound.toggle();
+      appState.save.soundEnabled = next;
+      persist();
+      renderTopBar();
+      showToast(next ? '已开启画室音效' : '已静音');
+    });
+
+    byId('btn-open-disclaimer').addEventListener('click', function () {
+      Sound.playTap();
+      renderDisclaimerModal();
+      openModal('modal-disclaimer');
+    });
+
+    // 底部 4 栏导航
+    const navBtns = document.querySelectorAll('[data-nav-tab]');
+    for (let i = 0; i < navBtns.length; i += 1) {
+      navBtns[i].addEventListener('click', function () {
+        const tab = this.getAttribute('data-nav-tab');
+        Sound.playTap();
+        switchTab(tab);
+      });
+    }
+
+    // 首页主按钮
+    byId('btn-continue-battle').addEventListener('click', function () {
+      Sound.playTap();
+      startBattle(getNextTargetLevelId());
+    });
+
+    // 战斗视图按钮
+    byId('btn-battle-back').addEventListener('click', function () {
+      Sound.playTap();
+      switchTab('campus');
+    });
+    byId('btn-battle-hint').addEventListener('click', handleBattleHint);
+    byId('btn-battle-attack').addEventListener('click', handleBattleAttack);
+
+    // 校门弹窗
+    byId('btn-gate-enter').addEventListener('click', handleGateEnter);
+    byId('btn-gate-close').addEventListener('click', function () {
+      closeModal('modal-gate');
+    });
+
+    // 声明弹窗
+    byId('btn-disclaimer-close').addEventListener('click', function () {
+      closeModal('modal-disclaimer');
+    });
+
+    // 副本弹窗
+    byId('btn-dungeon-close').addEventListener('click', function () {
+      closeModal('modal-dungeon');
+      renderAtlasTab();
+    });
+
+    // 证书弹窗
+    byId('btn-cert-close').addEventListener('click', function () {
+      closeModal('modal-cert');
+      if (appState.inBattle) {
+        switchTab('campus');
+      } else {
+        renderProfileTab();
+      }
+    });
+    byId('btn-cert-replay').addEventListener('click', function () {
+      closeModal('modal-cert');
+      startBattle(appState.certLevelId);
+    });
+    byId('btn-cert-next').addEventListener('click', function () {
+      closeModal('modal-cert');
+      if (appState.certLevelId >= 20) {
+        openDeanModal();
+      } else {
+        startBattle(appState.certLevelId + 1);
+      }
+    });
+
+    // 院长证弹窗
+    byId('btn-dean-close').addEventListener('click', function () {
+      closeModal('modal-dean');
+      switchTab('profile');
+    });
+
+    // 档案工具区
+    byId('btn-profile-sound-test').addEventListener('click', function () {
+      Sound.unlock();
+      if (!appState.save.soundEnabled) {
+        appState.save.soundEnabled = true;
+        Sound.setEnabled(true);
+        persist();
+        renderTopBar();
+      }
+      Sound.playBossDefeat(false);
+      setProfileToast('已试听胜利音效', false);
+    });
+
+    byId('btn-profile-gate').addEventListener('click', function () {
+      Sound.playTap();
+      openGateModal(true);
+    });
+
+    byId('btn-profile-disclaimer').addEventListener('click', function () {
+      Sound.playTap();
+      renderDisclaimerModal();
+      openModal('modal-disclaimer');
+    });
+
+    // 存档导出/导入/重置
+    byId('btn-export-copy').addEventListener('click', function () {
+      const json = Storage.exportSaveJson(appState.save);
+      if (root.navigator && root.navigator.clipboard && typeof root.navigator.clipboard.writeText === 'function') {
+        root.navigator.clipboard.writeText(json).then(function () {
+          setProfileToast('存档 JSON 已复制到剪贴板', false);
+        }).catch(function () {
+          const ok = copyTextFallback(json);
+          setProfileToast(ok ? '存档 JSON 已复制' : '复制失败，请使用下载 JSON', !ok);
+        });
+      } else {
+        const ok = copyTextFallback(json);
+        setProfileToast(ok ? '存档 JSON 已复制' : '复制失败，请使用下载 JSON', !ok);
+      }
+    });
+
+    byId('btn-export-download').addEventListener('click', function () {
+      const json = Storage.exportSaveJson(appState.save);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tsinghua-art-quest-rpg-save.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      setProfileToast('已触发存档 JSON 文件下载', false);
+    });
+
+    byId('import-file-input').addEventListener('change', function () {
+      const file = this.files && this.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        byId('import-json-input').value = String(reader.result || '');
+        setProfileToast('已载入文件内容，请点击「确认导入」', false);
+      };
+      reader.onerror = function () {
+        setProfileToast('读取文件失败，请重试', true);
+      };
+      reader.readAsText(file, 'utf-8');
+    });
+
+    byId('btn-import-apply').addEventListener('click', function () {
+      const raw = byId('import-json-input').value;
+      try {
+        const imported = Storage.importSaveJson(raw);
+        appState.save = Storage.saveState(imported);
+        Sound.setEnabled(appState.save.soundEnabled);
+        renderTopBar();
+        renderProfileTab();
+        Sound.playCertPop();
+        setProfileToast('导入成功！存档已同步更新', false);
+      } catch (err) {
+        setProfileToast(err.message, true);
+      }
+    });
+
+    byId('btn-reset-open').addEventListener('click', function () {
+      Sound.playTap();
+      openModal('modal-reset');
+    });
+    byId('btn-reset-cancel').addEventListener('click', function () {
+      closeModal('modal-reset');
+    });
+    byId('btn-reset-confirm').addEventListener('click', function () {
+      appState.save = Storage.resetState();
+      Sound.setEnabled(appState.save.soundEnabled);
+      closeModal('modal-reset');
+      renderTopBar();
+      renderProfileTab();
+      renderCampus();
+      setProfileToast('本机存档已清空重置', false);
+      showToast('已重置为全新初始存档');
+    });
+  }
+
+  function init() {
+    Sound.setEnabled(Boolean(appState.save.soundEnabled));
+    appState.activePhase = RPG.getLevelById(getNextTargetLevelId()).phase;
+    bindGlobalEvents();
+    renderTopBar();
+    switchTab('campus');
+
+    if (!appState.save.gateOpened) {
+      openGateModal(false);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : window);
