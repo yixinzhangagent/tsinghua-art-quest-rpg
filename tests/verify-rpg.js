@@ -916,6 +916,32 @@ function runSuite() {
     return `已扫描 ${scannedNames.length} 个文件零问题${skippedOptional.length > 0 ? `（尚未生成: ${skippedOptional.join(', ')}）` : ''}`;
   });
 
+  tracker.check('GitHub Pages 就绪与 dist/ 静态产物字节一致', () => {
+    const distDir = path.join(ROOT_DIR, 'dist');
+    assert.ok(fs.existsSync(path.join(ROOT_DIR, '.nojekyll')), '根目录缺少 .nojekyll');
+    assert.ok(fs.existsSync(path.join(distDir, '.nojekyll')), 'dist/ 缺少 .nojekyll');
+
+    const pairs = [
+      'index.html',
+      'README.md',
+      path.join('css', 'styles.css')
+    ];
+    const jsNames = fs.readdirSync(JS_DIR).filter((f) => f.endsWith('.js')).sort();
+    for (let i = 0; i < jsNames.length; i += 1) {
+      pairs.push(path.join('js', jsNames[i]));
+    }
+
+    for (let i = 0; i < pairs.length; i += 1) {
+      const rel = pairs[i];
+      const srcBuf = fs.readFileSync(path.join(ROOT_DIR, rel));
+      const dstPath = path.join(distDir, rel);
+      assert.ok(fs.existsSync(dstPath), `dist 缺少文件: ${rel}`);
+      const dstBuf = fs.readFileSync(dstPath);
+      assert.ok(srcBuf.equals(dstBuf), `dist 文件与根目录不一致: ${rel}`);
+    }
+    return `.nojekyll 就绪，${pairs.length} 个文件与 dist/ 字节完全一致`;
+  });
+
   console.log('\n========================================');
   console.log(`校验完成：通过 ${tracker.passed.length} 项，失败 ${tracker.failed.length} 项`);
   if (tracker.failed.length > 0) {

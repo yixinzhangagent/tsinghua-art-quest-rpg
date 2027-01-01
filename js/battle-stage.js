@@ -780,6 +780,19 @@
       `<rect x="104" y="128" width="234" height="12" rx="2" fill="#DFD7CA"/>`,
       `<path d="M180,286 L180,194 Q221,158 262,194 L262,286 Z" fill="#5D4E56"/>`,
       `<rect x="134" y="168" width="28" height="44" rx="2" fill="#E3DDD3"/><rect x="280" y="168" width="28" height="44" rx="2" fill="#E3DDD3"/>`,
+      // 右侧浅石色校园观景露台与矮栏杆（自然承托右上交点人物，消除悬空感）
+      '<rect x="344" y="178" width="296" height="108" fill="#DED6CB" stroke="#BEB4A6" stroke-width="1.2"/>',
+      '<rect x="344" y="178" width="296" height="14" fill="#EAE3D8" stroke="#C7BEB0" stroke-width="1"/>',
+      '<rect x="344" y="192" width="296" height="6" fill="#C9BFAF" fill-opacity="0.55"/>',
+      '<line x1="344" y1="226" x2="640" y2="226" stroke="#C6BBB0" stroke-opacity="0.6" stroke-width="1.2"/>',
+      '<line x1="344" y1="258" x2="640" y2="258" stroke="#C6BBB0" stroke-opacity="0.6" stroke-width="1.2"/>',
+      '<line x1="346" y1="158" x2="640" y2="158" stroke="#B7ADA0" stroke-width="2.4"/>',
+      '<line x1="364" y1="158" x2="364" y2="178" stroke="#B7ADA0" stroke-width="2"/>',
+      '<line x1="414" y1="158" x2="414" y2="178" stroke="#B7ADA0" stroke-width="2"/>',
+      '<line x1="464" y1="158" x2="464" y2="178" stroke="#B7ADA0" stroke-width="2"/>',
+      '<line x1="514" y1="158" x2="514" y2="178" stroke="#B7ADA0" stroke-width="2"/>',
+      '<line x1="564" y1="158" x2="564" y2="178" stroke="#B7ADA0" stroke-width="2"/>',
+      '<line x1="614" y1="158" x2="614" y2="178" stroke="#B7ADA0" stroke-width="2"/>',
       // 地面广场与石砖
       `<rect x="0" y="286" width="${SVG_W}" height="94" fill="#D4CBC0"/>`,
       `<rect x="0" y="286" width="${SVG_W}" height="10" fill="#DFD6CB"/>`,
@@ -800,11 +813,27 @@
       '<circle cx="-5" cy="-16" r="1.8" fill="#FAF8F4"/><circle cx="5" cy="-16" r="1.8" fill="#FAF8F4"/>',
       '<path d="M-16,18 L-28,36 L-22,40 L-10,26 Z" fill="#6F8A82"/>',
       '</g>',
-      // 取景框四角
-      '<g fill="none" stroke="#FAF8F4" stroke-width="3" stroke-opacity="0.88" stroke-linecap="round">',
+      // 相机取景框四角与三分十字准星（绝不使用 r="30" 以免影响触控热区计数断言）
+      '<g fill="none" stroke="#FAF8F4" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round">',
       '<path d="M18,40 L18,18 L40,18"/><path d="M600,18 L622,18 L622,40"/>',
       '<path d="M18,340 L18,362 L40,362"/><path d="M600,362 L622,362 L622,340"/>',
       '</g>',
+      `<g stroke="#FAF8F4" stroke-opacity="0.72" stroke-width="1.6" stroke-linecap="round">`,
+      `<line x1="${fmt(gX1 - 8)}" y1="${fmt(gY1)}" x2="${fmt(gX1 + 8)}" y2="${fmt(gY1)}"/><line x1="${fmt(gX1)}" y1="${fmt(gY1 - 8)}" x2="${fmt(gX1)}" y2="${fmt(gY1 + 8)}"/>`,
+      `<line x1="${fmt(gX2 - 8)}" y1="${fmt(gY1)}" x2="${fmt(gX2 + 8)}" y2="${fmt(gY1)}"/><line x1="${fmt(gX2)}" y1="${fmt(gY1 - 8)}" x2="${fmt(gX2)}" y2="${fmt(gY1 + 8)}"/>`,
+      `<line x1="${fmt(gX1 - 8)}" y1="${fmt(gY2)}" x2="${fmt(gX1 + 8)}" y2="${fmt(gY2)}"/><line x1="${fmt(gX1)}" y1="${fmt(gY2 - 8)}" x2="${fmt(gX1)}" y2="${fmt(gY2 + 8)}"/>`,
+      `<line x1="${fmt(gX2 - 8)}" y1="${fmt(gY2)}" x2="${fmt(gX2 + 8)}" y2="${fmt(gY2)}"/><line x1="${fmt(gX2)}" y1="${fmt(gY2 - 8)}" x2="${fmt(gX2)}" y2="${fmt(gY2 + 8)}"/>`,
+      '</g>',
+      // 相机 HUD 状态胶囊
+      pillBadge(28, 22, 'REC · 九宫格构图镜', 'rgba(54,49,56,0.72)', '#FAF8F4', { anchor: 'left', fontSize: 11.5, height: 24, padX: 10 }),
+      pillBadge(
+        612,
+        22,
+        activeSpot.isCorrect ? '黄金交点 · 舒展透气' : '边角局促 · 点圆点移位',
+        activeSpot.isCorrect ? '#4E665F' : '#8F5D51',
+        '#FAF8F4',
+        { anchor: 'right', fontSize: 11.5, height: 24, padX: 10 }
+      ),
       renderSpotLayer(level, attempt, options, PALETTE.goldBright)
     ].join('');
 
