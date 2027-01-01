@@ -970,7 +970,9 @@
 
   function openGateModal(isReplay) {
     appState.gateAnimOpen = false;
-    byId('gate-modal-svg').innerHTML = RPG.renderAcademyGateSvg({ doorsOpen: false });
+    const svgBox = byId('gate-modal-svg');
+    svgBox.classList.remove('is-opening');
+    svgBox.innerHTML = RPG.renderAcademyGateSvg({ doorsOpen: false });
     byId('btn-gate-close').hidden = !isReplay;
     byId('btn-gate-enter').disabled = false;
     byId('btn-gate-enter').textContent = '🚪 推开美院大门 · 入学开战';
@@ -981,16 +983,18 @@
     Sound.unlock();
     Sound.playGateOpen();
     appState.gateAnimOpen = true;
-    byId('gate-modal-svg').innerHTML = RPG.renderAcademyGateSvg({ doorsOpen: true });
+    const svgBox = byId('gate-modal-svg');
+    svgBox.classList.add('is-opening');
+    svgBox.innerHTML = RPG.renderAcademyGateSvg({ doorsOpen: true });
     byId('btn-gate-enter').disabled = true;
-    byId('btn-gate-enter').textContent = '✨ 大门开启，欢迎入学！';
+    byId('btn-gate-enter').textContent = '✨ 艺堂大门已启 · 首战破冰开启！';
 
     setTimeout(function () {
       appState.save.gateOpened = true;
       persist();
       closeModal('modal-gate');
       renderCampus();
-    }, 480);
+    }, 600);
   }
 
   // ---------------------------------------------------------------------------
