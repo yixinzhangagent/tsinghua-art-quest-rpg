@@ -513,6 +513,105 @@ textarea {
   color: var(--ink-muted);
 }
 
+/* 当前主战 Boss 聚光卡 */
+.spotlight-boss-card {
+  border-radius: var(--radius-lg);
+  padding: 12px;
+  background:
+    radial-gradient(circle at 12% 20%, rgba(117, 100, 130, 0.14), transparent 52%),
+    radial-gradient(circle at 92% 85%, rgba(182, 155, 116, 0.18), transparent 50%),
+    linear-gradient(135deg, #FAF8F4 0%, #F2ECF3 100%);
+  border: 1.5px solid #C8B9CE;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.spotlight-ribbon {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--purple-deep);
+  color: #FAF6EE;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+
+.spotlight-ribbon.is-urgent {
+  background: linear-gradient(90deg, #9B644D, #756482);
+}
+
+.spotlight-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.spotlight-avatar {
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  background: rgba(250, 248, 244, 0.92);
+  border: 1.5px solid #D8CADC;
+  box-shadow: 0 6px 14px rgba(83, 69, 95, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.is-floating {
+  animation: monsterFloat 2.8s ease-in-out infinite;
+}
+
+@keyframes monsterFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.spotlight-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.spotlight-title {
+  font-size: 15px;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.spotlight-taunt {
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid #DED4CE;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+.spotlight-loot {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gold-deep);
+}
+
+.spotlight-go-btn {
+  min-height: 44px;
+  font-size: 14px;
+}
+
 .phase-segment {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -545,6 +644,21 @@ textarea {
   opacity: 0.85;
 }
 
+.phase-pill .phase-prog {
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--purple-deep);
+  background: rgba(117, 100, 130, 0.12);
+  padding: 0 5px;
+  border-radius: 999px;
+}
+
+.phase-pill.is-full .phase-prog {
+  color: var(--gold-deep);
+  background: var(--gold-soft);
+}
+
 .phase-pill.is-active {
   background: var(--surface);
   color: var(--purple-deep);
@@ -555,9 +669,11 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  position: relative;
 }
 
 .boss-card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -566,6 +682,37 @@ textarea {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
+}
+
+.boss-card:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 37px;
+  bottom: -11px;
+  width: 2px;
+  height: 11px;
+  background: #CFC4B6;
+  pointer-events: none;
+}
+
+.boss-card.is-cleared:not(:last-child)::after {
+  background: #8FA9A0;
+}
+
+.boss-card.is-current {
+  border: 1.5px solid var(--purple);
+  background: linear-gradient(180deg, #FAF8F4 0%, #F2ECF5 100%);
+  box-shadow: 0 6px 16px rgba(83, 69, 95, 0.14);
+}
+
+.current-flag {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--rose-soft);
+  border: 1px solid #D7B4A8;
+  color: var(--rose-deep);
 }
 
 .boss-card.is-cleared {

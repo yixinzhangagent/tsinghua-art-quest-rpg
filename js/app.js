@@ -249,10 +249,52 @@
       ctaBtn.textContent = `⚔️ 继续讨伐第 ${nextId} 关`;
     }
 
-    // 4 期分段切换胶囊
+    // 当前主战 Boss 聚光卡
+    const targetLv = RPG.getLevelById(nextId);
+    const isAllCleared = clearedCount >= 20;
+    const spotlightRibbon = clearedCount === 0
+      ? '🔥 新生破冰首战 · 约 20 秒直觉通关'
+      : (clearedCount === 1
+        ? '🎓 升入【本科一】晋级战 · 约 15 秒'
+        : (isAllCleared ? '👑 院长满星巡礼推荐' : `⚔️ 当前主线讨伐 · 第 ${targetLv.id} 关`));
+    const lootLine = isAllCleared
+      ? `重战最高 +25 EXP / +5 🪙 · 冲刺 60 星满分`
+      : `首通最高 +160 EXP / +25 🪙 · 授「${targetLv.badgeName}」`;
+    const spotBtnText = isAllCleared
+      ? '重战刷满星'
+      : (clearedCount === 0 ? '⚡ 立即调色破冰（第 1 关）' : (clearedCount === 1 ? '🚀 讨伐升本科一（第 2 关）' : `⚔️ 迎战 ${targetLv.bossName}`));
+
+    byId('campus-spotlight-card').innerHTML = [
+      `<span class="spotlight-ribbon${clearedCount <= 1 ? ' is-urgent' : ''}">${escapeHtml(spotlightRibbon)}</span>`,
+      '<div class="spotlight-main">',
+      `<div class="spotlight-avatar is-floating">${RPG.renderMonsterSvg(targetLv.id, isAllCleared ? 'purified' : 'idle', 62)}</div>`,
+      '<div class="spotlight-info">',
+      `<div class="spotlight-title">第 ${targetLv.id} 关 · ${escapeHtml(targetLv.title)}</div>`,
+      `<p class="spotlight-taunt">${escapeHtml(targetLv.bossName)}：“${escapeHtml(targetLv.bossTaunt)}”</p>`,
+      `<div class="spotlight-loot">${escapeHtml(lootLine)}</div>`,
+      '</div>',
+      '</div>',
+      `<button type="button" class="primary-cta spotlight-go-btn rpg-touch" data-spotlight-level="${targetLv.id}">${escapeHtml(spotBtnText)}</button>`
+    ].join('');
+
+    const spotBtn = byId('campus-spotlight-card').querySelector('[data-spotlight-level]');
+    if (spotBtn) {
+      spotBtn.addEventListener('click', function () {
+        const lid = Number(this.getAttribute('data-spotlight-level'));
+        Sound.playTap();
+        startBattle(lid);
+      });
+    }
+
+    // 4 期分段切换胶囊（含每期通关进度）
+    const allLevels = RPG.getAllLevels();
     const phaseHtml = RPG.PHASES.map(function (p) {
       const active = p.id === appState.activePhase;
-      return `<button type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" class="phase-pill rpg-touch${active ? ' is-active' : ''}" data-phase-id="${p.id}"><span>${escapeHtml(p.shortName)}</span><small>${escapeHtml(p.name)}</small></button>`;
+      const phaseLevels = allLevels.filter(function (lv) { return lv.phase === p.id; });
+      const doneInPhase = phaseLevels.filter(function (lv) { return appState.save.clearedIds.includes(lv.id); }).length;
+      const full = doneInPhase >= phaseLevels.length && phaseLevels.length > 0;
+      const progText = full ? `★ ${doneInPhase}/${phaseLevels.length}` : `${doneInPhase}/${phaseLevels.length}`;
+      return `<button type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" class="phase-pill rpg-touch${active ? ' is-active' : ''}${full ? ' is-full' : ''}" data-phase-id="${p.id}"><span>${escapeHtml(p.shortName)}</span><small>${escapeHtml(p.name)}</small><span class="phase-prog">${progText}</span></button>`;
     }).join('');
     byId('phase-tabs').innerHTML = phaseHtml;
 
@@ -266,18 +308,19 @@
     }
 
     // 当期 5 只关卡怪
-    const levels = RPG.getAllLevels().filter(function (lv) {
+    const levels = allLevels.filter(function (lv) {
       return lv.phase === appState.activePhase;
     });
     const listHtml = levels.map(function (lv) {
       const rec = appState.save.levelRecords[String(lv.id)];
       const cleared = appState.save.clearedIds.includes(lv.id);
       const unlocked = lv.id <= appState.save.highestUnlocked;
+      const isCurrent = lv.id === nextId && !cleared;
       const stars = rec ? rec.stars : 0;
       const mood = cleared ? 'purified' : 'idle';
       const dim = RPG.getDimensionMeta(lv.dimension);
 
-      const statusClass = cleared ? ' is-cleared' : (unlocked ? '' : ' is-locked');
+      const statusClass = cleared ? ' is-cleared' : (isCurrent ? ' is-current' : (unlocked ? '' : ' is-locked'));
       const btnHtml = !unlocked
         ? `<button type="button" class="boss-card-btn is-locked rpg-touch" disabled>🔒 待解锁</button>`
         : `<button type="button" class="boss-card-btn${cleared ? ' is-replay' : ''} rpg-touch" data-start-level="${lv.id}">${cleared ? '重战刷星' : '⚔️ 讨伐'}</button>`;
@@ -288,6 +331,7 @@
         '<div class="boss-card-body">',
         '<div class="boss-card-top">',
         `<span class="lv-num-tag">第${lv.id}关 · ${escapeHtml(dim.name)}</span>`,
+        isCurrent ? '<span class="current-flag">当前主战</span>' : '',
         `<span class="boss-card-title">${escapeHtml(lv.title)}</span>`,
         '</div>',
         '<div class="boss-card-sub">',
