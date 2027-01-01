@@ -180,6 +180,47 @@
     return total;
   }
 
+  function buildRankRoadmapHtml(clearedCount) {
+    const curRank = RPG.getRankByClearedCount(clearedCount);
+    if (clearedCount >= 20) {
+      return [
+        '<div class="roadmap-head"><span>🎓 已登顶【虚拟院长】最高荣誉</span><span class="roadmap-pct">20 / 20</span></div>',
+        '<div class="roadmap-bar-track"><div class="roadmap-bar-fill" style="width:100%;"></div></div>',
+        '<div class="roadmap-note">可自由刷满 60 星、挑战 5 座秘境副本并兑换画框</div>'
+      ].join('');
+    }
+    if (clearedCount === 0) {
+      return [
+        '<div class="roadmap-head"><span>当前：小白 → 连闯 2 关直升【本科一】</span><span class="roadmap-pct">0 / 2</span></div>',
+        '<div class="roadmap-bar-track"><div class="roadmap-bar-fill" style="width:8%;"></div></div>',
+        '<div class="roadmap-note">第 1 关破冰开眼 · 第 2 关正式升入虚拟清华美院一年级</div>'
+      ].join('');
+    }
+    if (clearedCount === 1) {
+      return [
+        '<div class="roadmap-head"><span>🔥 临门一脚：再胜第 2 关脱离小白升【本科一】！</span><span class="roadmap-pct">1 / 2</span></div>',
+        '<div class="roadmap-bar-track"><div class="roadmap-bar-fill" style="width:52%;"></div></div>',
+        '<div class="roadmap-note">已完成破冰首胜 · 立即讨伐死角挤挤怪晋级一年级</div>'
+      ].join('');
+    }
+    const milestones = [
+      { target: 6, label: '研究生一', prev: 2 },
+      { target: 9, label: '博士候选', prev: 6 },
+      { target: 17, label: '虚拟助理教授', prev: 9 },
+      { target: 20, label: '虚拟院长', prev: 17 }
+    ];
+    const nextMs = milestones.find(function (m) { return clearedCount < m.target; }) || milestones[milestones.length - 1];
+    const nextRank = RPG.getRankByClearedCount(clearedCount + 1);
+    const pct = Math.max(6, Math.min(100, Math.round(((clearedCount - nextMs.prev) / (nextMs.target - nextMs.prev)) * 100)));
+    const nextShort = nextRank.rankName.replace(/（.*）/, '');
+    const curShort = curRank.rankName.replace(/（.*）/, '');
+    return [
+      `<div class="roadmap-head"><span>${escapeHtml(curShort)} → 下一关升【${escapeHtml(nextShort)}】</span><span class="roadmap-pct">${clearedCount} / ${nextMs.target}</span></div>`,
+      `<div class="roadmap-bar-track"><div class="roadmap-bar-fill" style="width:${pct}%;"></div></div>`,
+      `<div class="roadmap-note">距大阶里程碑「${escapeHtml(nextMs.label)}」还差 ${nextMs.target - clearedCount} 关</div>`
+    ].join('');
+  }
+
   function renderCampus() {
     const clearedCount = appState.save.clearedIds.length;
     const rank = RPG.getRankByClearedCount(clearedCount);
@@ -193,6 +234,11 @@
       `<span class="hero-stat-chip">通关：${clearedCount} / 20</span>`,
       `<span class="hero-stat-chip">总星：★ ${totalStars} / 60</span>`
     ].join('');
+
+    const roadmapEl = byId('campus-rank-roadmap');
+    roadmapEl.classList.toggle('is-urgent', clearedCount === 1);
+    roadmapEl.classList.toggle('is-dean', clearedCount >= 20);
+    roadmapEl.innerHTML = buildRankRoadmapHtml(clearedCount);
 
     const ctaBtn = byId('btn-continue-battle');
     if (clearedCount === 0) {
@@ -1054,7 +1100,11 @@
       });
     }
 
-    // 首页主按钮
+    // 首页主按钮与重看推门仪式按钮
+    byId('btn-hero-replay-gate').addEventListener('click', function () {
+      Sound.playTap();
+      openGateModal(true);
+    });
     byId('btn-continue-battle').addEventListener('click', function () {
       Sound.playTap();
       startBattle(getNextTargetLevelId());
