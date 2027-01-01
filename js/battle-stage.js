@@ -540,7 +540,7 @@
   // 20 个互动教学场景渲染器（viewBox 640×380）
   // ---------------------------------------------------------------------------
 
-  // L1：全新重设计 · 校园热茶亭破冰
+  // L1：全新重设计 · 校园热茶亭破冰（含融冰水滴、温度计、暖茶小猫与甜点光晕）
   function renderTeaVsIce(level, attempt, options, idPfx) {
     const hue = wrapHue(readSliderValue(level, attempt, ['hue', 'temp', 'temperature', '色相', '色温'], 0, 205));
     const sat = clamp(readSliderValue(level, attempt, ['saturation', 'sat', 'chroma', '饱和'], 1, 72), 0, 100);
@@ -550,7 +550,8 @@
     const dCool = hueDistance(hue, 205);
     const warmth = clamp(dCool / Math.max(1, dWarm + dCool), 0, 1);
     const coldness = 1 - warmth;
-    const isTooVivid = sat > 74;
+    const isTooVivid = sat > 76;
+    const isSweetSpot = hue >= 16 && hue <= 52 && sat >= 42 && sat <= 76;
 
     const skyTop = lerpHex('#BDDAE8', '#EDE0CC', warmth);
     const skyBot = lerpHex('#E3EFF4', '#F8F0E3', warmth);
@@ -558,7 +559,7 @@
     const roofCol = lerpHex('#566F82', '#6F5852', warmth);
     const signColor = hslToHex(hue, sat, clamp(light, 38, 62));
     const signText = light > 66 || (hue > 38 && hue < 190 && light > 52) ? '#3A302C' : '#FAF7F2';
-    const lanternGlow = lerp(0.1, 0.85, warmth);
+    const lanternGlow = lerp(0.1, 0.88, warmth);
     const lanternBody = lerpHex('#B4CBD9', '#EBB86D', warmth);
     const teaColor = lerpHex('#9EC2D6', '#BE6E38', warmth);
     const steamOp = clamp((warmth - 0.25) / 0.65, 0, 1);
@@ -570,6 +571,16 @@
       for (let i = 0; i < xs.length; i += 1) {
         const len = (18 + (i % 3) * 14) * iceOp;
         icicles.push(`<polygon points="${xs[i] - 6},134 ${xs[i] + 6},134 ${xs[i]},${fmt(134 + len)}" fill="#D7EEF7" fill-opacity="${fmt(0.88 * iceOp, 2)}" stroke="#8EB7CC" stroke-width="0.9"/>`);
+      }
+    }
+
+    // 融冰水滴过渡（冷暖交替时冰凌化水）
+    const meltDrops = [];
+    if (warmth > 0.22 && warmth < 0.85) {
+      const dropXs = [214, 286, 362, 424];
+      for (let i = 0; i < dropXs.length; i += 1) {
+        const dy = 166 + (i % 2) * 18;
+        meltDrops.push(`<path d="M${dropXs[i]},${dy - 7} Q${dropXs[i] + 4.5},${dy} ${dropXs[i]},${dy + 3} Q${dropXs[i] - 4.5},${dy} ${dropXs[i]},${dy - 7} Z" fill="#A9CFE2" fill-opacity="0.82"/>`);
       }
     }
 
@@ -590,6 +601,10 @@
       }
     }
 
+    // 甜点共鸣琥珀光环 vs 高饱和刺眼警戒环
+    const sweetAura = isSweetSpot
+      ? `<circle cx="320" cy="272" r="76" fill="url(#${idPfx}-sweet)"/><rect x="234" y="138" width="172" height="58" rx="14" fill="none" stroke="#E5BC74" stroke-width="3" opacity="0.88"/>`
+      : '';
     const neonRing = isTooVivid
       ? `<rect x="234" y="138" width="172" height="58" rx="14" fill="none" stroke="${hslToHex(hue, 98, 52)}" stroke-width="5" stroke-dasharray="10 6" opacity="0.92"/><rect x="228" y="132" width="184" height="70" rx="18" fill="none" stroke="#FFEB70" stroke-width="2" opacity="0.72"/>`
       : '';
@@ -598,9 +613,81 @@
       ? `<g fill="none" stroke="#FAF2E4" stroke-width="3.6" stroke-linecap="round" opacity="${fmt(steamOp * 0.88, 2)}"><path d="M300,264 Q290,242 304,224 Q316,208 302,194"/><path d="M322,260 Q312,236 326,218 Q338,202 324,186"/><path d="M344,264 Q334,244 346,228 Q356,214 344,200"/></g>`
       : `<g fill="none" stroke="#D7EEF7" stroke-width="2.5" stroke-dasharray="4 4" opacity="${fmt(iceOp * 0.85, 2)}"><path d="M298,268 Q304,250 296,236"/><path d="M322,266 Q330,246 322,230"/><path d="M346,268 Q340,250 348,236"/></g>`;
 
+    // 亭柱左侧迷你舒适温度计
+    const meterFillH = Math.round(lerp(14, 72, warmth));
+    const meterColor = isTooVivid ? '#D15B4F' : (isSweetSpot ? '#D49A52' : lerpHex('#6EA3C2', '#D49A52', warmth));
+    const thermoSvg = [
+      '<g transform="translate(132 198)">',
+      '<rect x="0" y="0" width="22" height="90" rx="11" fill="#FAF8F4" fill-opacity="0.88" stroke="#9D9288" stroke-width="1.4"/>',
+      '<rect x="7" y="10" width="8" height="72" rx="4" fill="#E6DFD6"/>',
+      `<rect x="7" y="${fmt(82 - meterFillH)}" width="8" height="${meterFillH}" rx="4" fill="${meterColor}"/>`,
+      `<circle cx="11" cy="79" r="7" fill="${meterColor}" stroke="#FAF8F4" stroke-width="1.2"/>`,
+      '</g>'
+    ].join('');
+
+    // 右侧木台旁校园橘白小猫（寒冷发抖 / 刺眼炸毛 / 温暖笑眼）
+    let catSvg = '';
+    if (isTooVivid) {
+      catSvg = [
+        '<g transform="translate(496 296)">',
+        '<ellipse cx="0" cy="18" rx="28" ry="6" fill="#3D3439" fill-opacity="0.18"/>',
+        '<polygon points="-24,6 -28,-16 -12,-6" fill="#D5956B" stroke="#4D3E38" stroke-width="1.4"/>',
+        '<polygon points="24,6 28,-16 12,-6" fill="#D5956B" stroke="#4D3E38" stroke-width="1.4"/>',
+        '<ellipse cx="0" cy="4" rx="24" ry="18" fill="#E3AD82" stroke="#4D3E38" stroke-width="1.5"/>',
+        '<ellipse cx="0" cy="10" rx="14" ry="10" fill="#FAF6EE"/>',
+        '<path d="M-12,0 L-5,4 M-5,0 L-12,4 M5,0 L12,4 M12,0 L5,4" stroke="#4D3E38" stroke-width="2" stroke-linecap="round"/>',
+        '<path d="M-5,10 Q0,7 5,10" fill="none" stroke="#4D3E38" stroke-width="1.8" stroke-linecap="round"/>',
+        '<path d="M26,-12 L34,-18 M28,-4 L38,-6" stroke="#C9594D" stroke-width="2" stroke-linecap="round"/>',
+        '</g>'
+      ].join('');
+    } else if (warmth <= 0.48) {
+      catSvg = [
+        '<g transform="translate(496 298)">',
+        '<ellipse cx="0" cy="16" rx="24" ry="5.5" fill="#3D3439" fill-opacity="0.16"/>',
+        '<ellipse cx="0" cy="6" rx="19" ry="14" fill="#D8B39A" stroke="#536878" stroke-width="1.4"/>',
+        '<polygon points="-14,-4 -16,-16 -5,-9" fill="#D8B39A" stroke="#536878" stroke-width="1.2"/>',
+        '<polygon points="14,-4 16,-16 5,-9" fill="#D8B39A" stroke="#536878" stroke-width="1.2"/>',
+        '<circle cx="-6" cy="2" r="2.2" fill="#465866"/><circle cx="6" cy="2" r="2.2" fill="#465866"/>',
+        '<path d="M-4,9 L0,7 L4,9" fill="none" stroke="#465866" stroke-width="1.5" stroke-linecap="round"/>',
+        '<path d="M-26,-2 Q-31,4 -26,10 M26,-2 Q31,4 26,10" fill="none" stroke="#85AEC4" stroke-width="1.8" stroke-linecap="round"/>',
+        '</g>'
+      ].join('');
+    } else {
+      const heartSvg = isSweetSpot
+        ? '<path d="M22,-18 C22,-23 28,-25 30,-20 C32,-25 38,-23 38,-18 C38,-13 30,-9 30,-9 C30,-9 22,-13 22,-18 Z" fill="#D18879"/>'
+        : '';
+      catSvg = [
+        '<g transform="translate(496 296)">',
+        '<ellipse cx="0" cy="18" rx="30" ry="6" fill="#3D3439" fill-opacity="0.18"/>',
+        '<path d="M20,10 Q38,14 34,0 Q32,-6 26,-2" fill="none" stroke="#C98A5C" stroke-width="6" stroke-linecap="round"/>',
+        '<ellipse cx="0" cy="6" rx="25" ry="15" fill="#E3AD82" stroke="#5A463B" stroke-width="1.4"/>',
+        '<ellipse cx="0" cy="11" rx="14" ry="8" fill="#FAF6EE"/>',
+        '<polygon points="-16,-5 -20,-19 -6,-10" fill="#E3AD82" stroke="#5A463B" stroke-width="1.4"/>',
+        '<polygon points="16,-5 20,-19 6,-10" fill="#E3AD82" stroke="#5A463B" stroke-width="1.4"/>',
+        '<path d="M-12,2 Q-8,-3 -4,2 M4,2 Q8,-3 12,2" fill="none" stroke="#4D3E38" stroke-width="2" stroke-linecap="round"/>',
+        '<path d="M-4,8 Q0,12 4,8" fill="none" stroke="#4D3E38" stroke-width="1.6" stroke-linecap="round"/>',
+        '<circle cx="-13" cy="6" r="2.6" fill="#D88E7C" fill-opacity="0.65"/><circle cx="13" cy="6" r="2.6" fill="#D88E7C" fill-opacity="0.65"/>',
+        heartSvg,
+        '</g>'
+      ].join('');
+    }
+
+    const windowSilhouette = warmth > 0.52
+      ? '<g fill="#A68265" fill-opacity="0.34"><circle cx="294" cy="232" r="10"/><path d="M278,278 Q294,244 310,278 Z"/><circle cx="348" cy="234" r="9"/><path d="M334,278 Q348,246 362,278 Z"/></g>'
+      : '';
+
+    const rightBadge = isTooVivid
+      ? pillBadge(620, 18, '太艳刺眼', '#B94E48', '#FAF8F4', { anchor: 'right', fontSize: 12.5, height: 26 })
+      : (isSweetSpot
+        ? pillBadge(620, 18, '暖意融冰', '#6D5438', '#FAF8F4', { anchor: 'right', fontSize: 12.5, height: 26, stroke: '#E5BC74', strokeWidth: 1.5 })
+        : (warmth > 0.72
+          ? pillBadge(620, 18, '暖意融冰', '#8E6240', '#FAF8F4', { anchor: 'right', fontSize: 12.5, height: 26 })
+          : pillBadge(620, 18, '冰冷发寒', '#55768C', '#FAF8F4', { anchor: 'right', fontSize: 12.5, height: 26 })));
+
     const inner = [
       `<defs><linearGradient id="${idPfx}-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${skyTop}"/><stop offset="100%" stop-color="${skyBot}"/></linearGradient>`,
-      `<radialGradient id="${idPfx}-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#F6C873" stop-opacity="${fmt(lanternGlow, 2)}"/><stop offset="100%" stop-color="#F6C873" stop-opacity="0"/></radialGradient></defs>`,
+      `<radialGradient id="${idPfx}-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#F6C873" stop-opacity="${fmt(lanternGlow, 2)}"/><stop offset="100%" stop-color="#F6C873" stop-opacity="0"/></radialGradient>`,
+      `<radialGradient id="${idPfx}-sweet" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#F5CF82" stop-opacity="0.48"/><stop offset="100%" stop-color="#F5CF82" stop-opacity="0"/></radialGradient></defs>`,
       `<rect width="${SVG_W}" height="${SVG_H}" fill="url(#${idPfx}-sky)"/>`,
       `<circle cx="516" cy="76" r="32" fill="${lerpHex('#DCECF4', '#F4D59B', warmth)}" fill-opacity="0.82"/>`,
       // 远景山影与校园树冠
@@ -611,8 +698,9 @@
       `<rect x="196" y="138" width="248" height="176" fill="${lerpHex('#DFE8EE', '#F1E8DA', warmth)}"/>`,
       `<rect x="196" y="138" width="16" height="176" fill="${lerpHex('#697E8E', '#836355', warmth)}"/>`,
       `<rect x="428" y="138" width="16" height="176" fill="${lerpHex('#697E8E', '#836355', warmth)}"/>`,
-      // 亭子窗格
+      // 亭子窗格与温暖人影
       `<rect x="224" y="196" width="192" height="84" fill="${lerpHex('#C4D6E1', '#E6D6BE', warmth)}" fill-opacity="0.58"/>`,
+      windowSilhouette,
       `<line x1="272" y1="196" x2="272" y2="280" stroke="${lerpHex('#91A9B8', '#B89B7C', warmth)}" stroke-width="2"/>`,
       `<line x1="368" y1="196" x2="368" y2="280" stroke="${lerpHex('#91A9B8', '#B89B7C', warmth)}" stroke-width="2"/>`,
       // 亭檐与飞角
@@ -626,11 +714,15 @@
       `<ellipse cx="192" cy="184" rx="18" ry="22" fill="${lanternBody}" stroke="#5A4B45" stroke-width="1.5"/>`,
       `<ellipse cx="448" cy="184" rx="18" ry="22" fill="${lanternBody}" stroke="#5A4B45" stroke-width="1.5"/>`,
       `<rect x="184" y="160" width="16" height="5" rx="2" fill="#5A4B45"/><rect x="440" y="160" width="16" height="5" rx="2" fill="#5A4B45"/>`,
-      // 冰凌 / 暖风落叶
+      // 冰凌 / 融冰水滴 / 暖风落叶
       icicles.join(''),
+      meltDrops.join(''),
       flakes.join(''),
       warmPetals.join(''),
-      // 招牌与荧光过艳警示环
+      // 舒适温度计
+      thermoSvg,
+      // 甜点光环 / 招牌与荧光过艳警示环
+      sweetAura,
       neonRing,
       `<rect x="242" y="146" width="156" height="42" rx="9" fill="${signColor}" stroke="#FAF6EE" stroke-width="2.2"/>`,
       `<text x="320" y="173" text-anchor="middle" font-size="20" font-weight="800" letter-spacing="4" fill="${signText}">校园热茶</text>`,
@@ -642,13 +734,11 @@
       `<path d="M286,272 L354,272 L346,298 Q320,304 294,298 Z" fill="#FAF6EE" stroke="#9A8E82" stroke-width="1.6"/>`,
       `<path d="M352,276 Q368,278 364,290 Q360,298 347,295" fill="none" stroke="#FAF6EE" stroke-width="4.5" stroke-linecap="round"/>`,
       `<ellipse cx="320" cy="272" rx="34" ry="7" fill="${teaColor}" stroke="#FAF6EE" stroke-width="1.5"/>`,
+      // 校园橘白小猫
+      catSvg,
       // 极简角标读数
       pillBadge(20, 18, `色相 ${Math.round(hue)}° · 饱和 ${Math.round(sat)}%`, 'rgba(54,49,56,0.74)', '#FAF8F4', { anchor: 'left', fontSize: 12.5, height: 26 }),
-      isTooVivid
-        ? pillBadge(620, 18, '太艳刺眼', '#B94E48', '#FAF8F4', { anchor: 'right', fontSize: 12.5, height: 26 })
-        : (warmth > 0.72
-          ? pillBadge(620, 18, '暖意融冰', '#8E6240', '#FAF8F4', { anchor: 'right', fontSize: 12.5, height: 26 })
-          : pillBadge(620, 18, '冰冷发寒', '#55768C', '#FAF8F4', { anchor: 'right', fontSize: 12.5, height: 26 }))
+      rightBadge
     ].join('');
 
     return svgShell(inner, '校园热茶亭破冰调色画布', Boolean(options && options.isThumbnail));

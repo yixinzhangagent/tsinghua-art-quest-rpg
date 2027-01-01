@@ -486,7 +486,17 @@ function runSuite() {
     const hotRes = RPG.BattleStage.evaluateAttempt(l1, { values: { hue: 15, saturation: 60 } });
     assert.strictEqual(hotRes.passed, false);
     assert.ok(hotRes.feedback.includes('偏红'), `L1 极低色相反馈应提示偏红: ${hotRes.feedback}`);
-    return '冷色/偏红/刺眼三向反馈与 SVG 标签均响应';
+
+    const failSample = l1.mechanicConfig.sampleFailValues;
+    const initAtt = RPG.BattleStage.getInitialAttempt(l1);
+    assert.notDeepStrictEqual(failSample, initAtt.values, 'L1 sampleFailValues 应与初始状态不同以形成有效反例');
+    const failSampleRes = RPG.BattleStage.evaluateAttempt(l1, { values: failSample });
+    assert.strictEqual(failSampleRes.passed, false, 'L1 sampleFailValues 必须不可通关');
+    const sweetSvg = RPG.BattleStage.renderSceneSvg(l1, { values: { hue: 30, saturation: 60 } });
+    assertBalancedSvg(sweetSvg, 'L1_sweet_spot_scene');
+    assert.notStrictEqual(sweetSvg, coldSvg);
+    assert.notStrictEqual(sweetSvg, vividSvg);
+    return '冷色/偏红/刺眼三向反馈、有效反例与小猫三态均响应';
   });
 
   tracker.check('L2 取景大热区 r="30" 与 4 个 data-spot-id', () => {

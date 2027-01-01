@@ -47,7 +47,7 @@
           { label: '辣眼橘', values: { hue: 26, saturation: 94 } }
         ],
         samplePassValues: { hue: 30, saturation: 60 },
-        sampleFailValues: { hue: 205, saturation: 88 }
+        sampleFailValues: { hue: 28, saturation: 94 }
       },
       hints: [
         '先向左拖「冷暖色温」，让蓝色冰凌变成暖橙琥珀。',
