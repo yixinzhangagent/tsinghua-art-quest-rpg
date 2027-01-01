@@ -428,75 +428,131 @@
     };
   }
 
-  // 原创莫兰迪风「清华美院学院大门」矢量插画（融合红砖清水墙、大台阶、几何格栅门廊、银杏紫荆树影）
+  // 原创莫兰迪风「清华美院学院大门」矢量插画（融合红砖清水墙、大台阶、几何格栅门廊、银杏紫荆树影与画室暖光）
   function renderAcademyGateSvg(options) {
     const opts = options || {};
     const isOpen = Boolean(opts.doorsOpen);
-    const leftDoorX = isOpen ? 236 : 272;
-    const rightDoorX = isOpen ? 364 : 322;
-    const glowOpacity = isOpen ? '0.92' : '0.32';
+    const leftDoorX = isOpen ? 228 : 272;
+    const rightDoorX = isOpen ? 366 : 322;
+    const glowOpacity = isOpen ? '0.96' : '0.36';
+    const seamGlowOpacity = isOpen ? '0' : '0.52';
+
+    const interiorStudio = isOpen
+      ? [
+          // 门洞内暖光画室微缩内景（画架 + 莫兰迪几何挂画）
+          '<rect x="272" y="132" width="96" height="114" rx="2" fill="url(#ag-interior)"/>',
+          '<rect x="290" y="146" width="60" height="44" rx="2" fill="#FAF6EE" stroke="#9C8B7A" stroke-width="1.2"/>',
+          '<circle cx="312" cy="166" r="10" fill="#B27D70" fill-opacity="0.88"/>',
+          '<path d="M292,188 Q320,164 348,184 L348,190 L292,190 Z" fill="#6D857E"/>',
+          // 画架剪影
+          '<line x1="308" y1="246" x2="318" y2="198" stroke="#6E5245" stroke-width="2" stroke-linecap="round"/>',
+          '<line x1="332" y1="246" x2="322" y2="198" stroke="#6E5245" stroke-width="2" stroke-linecap="round"/>',
+          '<rect x="304" y="200" width="32" height="24" rx="1.5" fill="#FBF8F1" stroke="#8C745D" stroke-width="1.2"/>',
+          '<circle cx="320" cy="212" r="5" fill="#D4AE6E"/>',
+          // 倾泻向台阶的金色迎宾光束
+          '<polygon points="274,134 366,134 434,292 206,292" fill="url(#ag-beam)"/>'
+        ].join('')
+      : [
+          '<rect x="272" y="132" width="96" height="114" rx="2" fill="#765D62"/>',
+          `<rect x="317.5" y="134" width="5" height="112" fill="#F4D79A" fill-opacity="${seamGlowOpacity}"/>`
+        ].join('');
+
+    const brickCourses = [142, 166, 190, 214, 232].map(function (y) {
+      return [
+        `<line x1="70" y1="${y}" x2="206" y2="${y}" stroke="#7D584F" stroke-opacity="0.24" stroke-width="1"/>`,
+        `<line x1="434" y1="${y}" x2="570" y2="${y}" stroke="#7D584F" stroke-opacity="0.24" stroke-width="1"/>`
+      ].join('');
+    }).join('');
 
     return [
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 310" role="img" aria-label="虚拟清华大学美术学院大门原创莫兰迪插画">',
       '<defs>',
-      '<linearGradient id="ag-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#CFD8E1"/><stop offset="65%" stop-color="#E7E2DC"/><stop offset="100%" stop-color="#F2EAE0"/></linearGradient>',
-      `<radialGradient id="ag-glow" cx="50%" cy="62%" r="42%"><stop offset="0%" stop-color="#F6DFB1" stop-opacity="${glowOpacity}"/><stop offset="100%" stop-color="#F6DFB1" stop-opacity="0"/></radialGradient>`,
+      '<linearGradient id="ag-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#C4D2E1"/><stop offset="52%" stop-color="#E4DFE4"/><stop offset="100%" stop-color="#F4EAD9"/></linearGradient>',
+      '<linearGradient id="ag-interior" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F6E3BC"/><stop offset="100%" stop-color="#E8C794"/></linearGradient>',
+      '<linearGradient id="ag-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F7DFAC" stop-opacity="0.54"/><stop offset="100%" stop-color="#F7DFAC" stop-opacity="0.02"/></linearGradient>',
+      '<linearGradient id="ag-step" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#E0D8CB"/><stop offset="100%" stop-color="#C7BDB0"/></linearGradient>',
+      `<radialGradient id="ag-glow" cx="50%" cy="62%" r="46%"><stop offset="0%" stop-color="#F7DEAB" stop-opacity="${glowOpacity}"/><stop offset="100%" stop-color="#F7DEAB" stop-opacity="0"/></radialGradient>`,
+      '<radialGradient id="ag-sun" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FBF0D4" stop-opacity="0.96"/><stop offset="100%" stop-color="#EBDAB9" stop-opacity="0"/></radialGradient>',
       '</defs>',
-      // 柔和天空与云层
+      // 多段莫兰迪暮色天空与云层
       '<rect width="640" height="310" fill="url(#ag-sky)"/>',
-      '<ellipse cx="140" cy="64" rx="58" ry="18" fill="#FAF8F4" fill-opacity="0.72"/>',
-      '<ellipse cx="496" cy="54" rx="70" ry="20" fill="#FAF8F4" fill-opacity="0.68"/>',
-      '<circle cx="520" cy="62" r="24" fill="#EBDAB9" fill-opacity="0.78"/>',
-      // 远景校园树影
-      '<circle cx="72" cy="182" r="48" fill="#8A9E94"/>',
-      '<circle cx="118" cy="196" r="34" fill="#A0B0A4"/>',
-      '<circle cx="566" cy="180" r="52" fill="#8A9E94"/>',
-      '<circle cx="518" cy="198" r="36" fill="#C9B794"/>',
-      // 两侧红砖清水墙主翼（莫兰迪陶砖红）
+      '<circle cx="520" cy="64" r="56" fill="url(#ag-sun)"/>',
+      '<circle cx="520" cy="64" r="22" fill="#F6E8C8" fill-opacity="0.88"/>',
+      '<ellipse cx="144" cy="64" rx="64" ry="18" fill="#FAF8F4" fill-opacity="0.72"/>',
+      '<ellipse cx="186" cy="54" rx="38" ry="12" fill="#FAF8F4" fill-opacity="0.62"/>',
+      '<ellipse cx="486" cy="50" rx="62" ry="16" fill="#FAF8F4" fill-opacity="0.66"/>',
+      // 远景西山层叠剪影
+      '<path d="M0,196 Q90,148 188,184 T380,174 Q500,152 640,186 L640,260 L0,260 Z" fill="#B5BECA" fill-opacity="0.46"/>',
+      '<path d="M0,214 Q118,176 232,204 T468,194 Q562,178 640,206 L640,270 L0,270 Z" fill="#A0ACB3" fill-opacity="0.42"/>',
+      // 校园银杏与常青树影
+      '<circle cx="62" cy="184" r="50" fill="#7D9489"/>',
+      '<circle cx="110" cy="198" r="36" fill="#D5BF82"/>',
+      '<circle cx="578" cy="180" r="52" fill="#7D9489"/>',
+      '<circle cx="528" cy="198" r="38" fill="#DFC484"/>',
+      // 两侧红砖清水墙主翼（莫兰迪陶砖红 + 横向砖缝肌理）
       '<rect x="70" y="118" width="166" height="128" rx="3" fill="#9E7369" stroke="#7D584F" stroke-width="1.6"/>',
       '<rect x="404" y="118" width="166" height="128" rx="3" fill="#9E7369" stroke="#7D584F" stroke-width="1.6"/>',
-      // 砖墙窗格与檐口线条
-      '<rect x="64" y="112" width="178" height="10" rx="2" fill="#DDD5C9"/>',
-      '<rect x="398" y="112" width="178" height="10" rx="2" fill="#DDD5C9"/>',
-      '<rect x="96" y="142" width="38" height="58" rx="2" fill="#DFD9D0" stroke="#7D584F" stroke-width="1.5"/>',
-      '<rect x="162" y="142" width="38" height="58" rx="2" fill="#DFD9D0" stroke="#7D584F" stroke-width="1.5"/>',
-      '<rect x="440" y="142" width="38" height="58" rx="2" fill="#DFD9D0" stroke="#7D584F" stroke-width="1.5"/>',
-      '<rect x="506" y="142" width="38" height="58" rx="2" fill="#DFD9D0" stroke="#7D584F" stroke-width="1.5"/>',
+      brickCourses,
+      // 砖墙檐口与暖窗内衬光
+      '<rect x="64" y="112" width="178" height="10" rx="2" fill="#E3DBD0"/>',
+      '<rect x="398" y="112" width="178" height="10" rx="2" fill="#E3DBD0"/>',
+      `<rect x="96" y="142" width="38" height="58" rx="2" fill="${isOpen ? '#F2E0BC' : '#DFD9D0'}" stroke="#7D584F" stroke-width="1.5"/>`,
+      `<rect x="162" y="142" width="38" height="58" rx="2" fill="${isOpen ? '#F0DFBA' : '#DFD9D0'}" stroke="#7D584F" stroke-width="1.5"/>`,
+      `<rect x="440" y="142" width="38" height="58" rx="2" fill="${isOpen ? '#F0DFBA' : '#DFD9D0'}" stroke="#7D584F" stroke-width="1.5"/>`,
+      `<rect x="506" y="142" width="38" height="58" rx="2" fill="${isOpen ? '#F2E0BC' : '#DFD9D0'}" stroke="#7D584F" stroke-width="1.5"/>`,
       // 建筑细窗格
       '<line x1="115" y1="142" x2="115" y2="200" stroke="#9E7369" stroke-width="1.4"/>',
+      '<line x1="96" y1="170" x2="134" y2="170" stroke="#9E7369" stroke-width="1.2"/>',
       '<line x1="181" y1="142" x2="181" y2="200" stroke="#9E7369" stroke-width="1.4"/>',
+      '<line x1="162" y1="170" x2="200" y2="170" stroke="#9E7369" stroke-width="1.2"/>',
       '<line x1="459" y1="142" x2="459" y2="200" stroke="#9E7369" stroke-width="1.4"/>',
+      '<line x1="440" y1="170" x2="478" y2="170" stroke="#9E7369" stroke-width="1.2"/>',
       '<line x1="525" y1="142" x2="525" y2="200" stroke="#9E7369" stroke-width="1.4"/>',
-      // 中央宏伟格栅门廊（致敬美院空间韵律）
-      '<rect x="206" y="64" width="228" height="182" rx="4" fill="#ECE6DC" stroke="#BFB5A6" stroke-width="2"/>',
-      '<rect x="192" y="52" width="256" height="16" rx="3" fill="#756482"/>',
-      '<rect x="204" y="68" width="232" height="6" fill="#B69B74"/>',
+      '<line x1="506" y1="170" x2="544" y2="170" stroke="#9E7369" stroke-width="1.2"/>',
+      // 中央宏伟格栅门廊
+      '<rect x="206" y="64" width="228" height="182" rx="4" fill="#EFEAE1" stroke="#BEB4A5" stroke-width="2"/>',
+      '<rect x="192" y="50" width="256" height="17" rx="3" fill="#6F5D7D"/>',
+      '<rect x="204" y="67" width="232" height="6" fill="#B89B6E"/>',
       // 匾额（明确虚拟学堂，不复制官方印章）
-      '<rect x="228" y="80" width="184" height="32" rx="6" fill="#53455F" stroke="#B69B74" stroke-width="1.6"/>',
-      '<text x="320" y="101" text-anchor="middle" font-size="13.5" font-weight="700" letter-spacing="1.5" fill="#F7F1E5">虚拟清华美院 · 艺堂</text>',
-      // 门廊四柱
+      '<rect x="228" y="80" width="184" height="32" rx="6" fill="#50425C" stroke="#C5A675" stroke-width="1.8"/>',
+      '<text x="320" y="101" text-anchor="middle" font-size="13.5" font-weight="700" letter-spacing="1.5" fill="#F9F3E7">虚拟清华美院 · 艺堂</text>',
+      // 门廊四柱与柱头阴影
       '<rect x="218" y="118" width="16" height="128" fill="#FAF8F4" stroke="#CFC6B8" stroke-width="1.4"/>',
       '<rect x="248" y="118" width="14" height="128" fill="#FAF8F4" stroke="#CFC6B8" stroke-width="1.4"/>',
       '<rect x="378" y="118" width="14" height="128" fill="#FAF8F4" stroke="#CFC6B8" stroke-width="1.4"/>',
       '<rect x="406" y="118" width="16" height="128" fill="#FAF8F4" stroke="#CFC6B8" stroke-width="1.4"/>',
-      // 门廊内温暖光影与可开合朱灰双门
-      '<rect x="268" y="128" width="104" height="118" rx="4" fill="#63535E"/>',
-      '<ellipse cx="320" cy="196" rx="92" ry="72" fill="url(#ag-glow)"/>',
-      `<rect x="272" y="132" width="96" height="114" rx="2" fill="${isOpen ? '#F4E3C1' : '#7E6568'}"/>`,
-      `<rect x="${leftDoorX}" y="134" width="46" height="112" rx="2" fill="#8C5D55" stroke="#5E3C36" stroke-width="1.4"/>`,
-      `<rect x="${rightDoorX}" y="134" width="46" height="112" rx="2" fill="#8C5D55" stroke="#5E3C36" stroke-width="1.4"/>`,
-      '<circle cx="' + (leftDoorX + 36) + '" cy="192" r="3.2" fill="#DEC491"/>',
-      '<circle cx="' + (rightDoorX + 10) + '" cy="192" r="3.2" fill="#DEC491"/>',
+      // 门廊内温暖光影、画室内景与可开合朱灰双门
+      '<rect x="268" y="128" width="104" height="118" rx="4" fill="#5D4D58"/>',
+      '<ellipse cx="320" cy="196" rx="108" ry="82" fill="url(#ag-glow)"/>',
+      interiorStudio,
+      `<rect x="${leftDoorX}" y="134" width="46" height="112" rx="2" fill="#8C5B53" stroke="#5A3933" stroke-width="1.4"/>`,
+      `<rect x="${leftDoorX + 8}" y="144" width="30" height="36" rx="2" fill="none" stroke="#B68B7E" stroke-opacity="0.52" stroke-width="1.2"/>`,
+      `<rect x="${leftDoorX + 8}" y="198" width="30" height="38" rx="2" fill="none" stroke="#B68B7E" stroke-opacity="0.52" stroke-width="1.2"/>`,
+      `<rect x="${rightDoorX}" y="134" width="46" height="112" rx="2" fill="#8C5B53" stroke="#5A3933" stroke-width="1.4"/>`,
+      `<rect x="${rightDoorX + 8}" y="144" width="30" height="36" rx="2" fill="none" stroke="#B68B7E" stroke-opacity="0.52" stroke-width="1.2"/>`,
+      `<rect x="${rightDoorX + 8}" y="198" width="30" height="38" rx="2" fill="none" stroke="#B68B7E" stroke-opacity="0.52" stroke-width="1.2"/>`,
+      `<circle cx="${leftDoorX + 36}" cy="192" r="3.6" fill="#E3C88E" stroke="#6B4A38" stroke-width="0.9"/>`,
+      `<circle cx="${rightDoorX + 10}" cy="192" r="3.6" fill="#E3C88E" stroke="#6B4A38" stroke-width="0.9"/>`,
       // 拾级而上的大台阶与前庭广场
-      '<rect x="186" y="246" width="268" height="12" rx="2" fill="#DDD5C8" stroke="#C5BBAE" stroke-width="1"/>',
-      '<rect x="164" y="258" width="312" height="13" rx="2" fill="#D4CBC0" stroke="#BDB2A4" stroke-width="1"/>',
+      '<rect x="186" y="246" width="268" height="12" rx="2" fill="url(#ag-step)" stroke="#C5BBAE" stroke-width="1"/>',
+      '<rect x="164" y="258" width="312" height="13" rx="2" fill="url(#ag-step)" stroke="#BDB2A4" stroke-width="1"/>',
       '<rect x="138" y="271" width="364" height="15" rx="2" fill="#C9BFB2"/>',
       '<rect x="0" y="286" width="640" height="24" fill="#BFB5A8"/>',
+      // 前庭草坪几何艺术雕塑小品
+      '<rect x="66" y="258" width="26" height="28" rx="2" fill="#DDD5C8" stroke="#B8ADA0" stroke-width="1.2"/>',
+      '<circle cx="79" cy="244" r="11" fill="none" stroke="#6D857E" stroke-width="4"/>',
+      '<rect x="548" y="254" width="22" height="32" rx="2" fill="#DDD5C8" stroke="#B8ADA0" stroke-width="1.2"/>',
+      '<polygon points="559,232 572,254 546,254" fill="#B69B74"/>',
       // 紫荆花簇点缀
-      '<circle cx="148" cy="240" r="14" fill="#A88FA9"/>',
-      '<circle cx="164" cy="246" r="11" fill="#BA9EBB"/>',
-      '<circle cx="492" cy="240" r="14" fill="#A88FA9"/>',
-      '<circle cx="476" cy="246" r="11" fill="#BA9EBB"/>',
+      '<circle cx="144" cy="240" r="15" fill="#B495B8"/>',
+      '<circle cx="162" cy="246" r="11" fill="#C3A7C7"/>',
+      '<circle cx="496" cy="240" r="15" fill="#B495B8"/>',
+      '<circle cx="478" cy="246" r="11" fill="#C3A7C7"/>',
+      // 飘落紫荆花瓣与银杏金叶
+      '<ellipse cx="192" cy="168" rx="4" ry="2.2" transform="rotate(-24 192 168)" fill="#C3A7C7" fill-opacity="0.82"/>',
+      '<ellipse cx="452" cy="154" rx="4.5" ry="2.2" transform="rotate(28 452 154)" fill="#DFC484" fill-opacity="0.85"/>',
+      '<ellipse cx="222" cy="222" rx="3.5" ry="2" transform="rotate(18 222 222)" fill="#C3A7C7" fill-opacity="0.72"/>',
+      '<ellipse cx="426" cy="230" rx="4" ry="2" transform="rotate(-22 426 230)" fill="#DFC484" fill-opacity="0.78"/>',
       // 底部小角标
       '<rect x="14" y="14" width="136" height="24" rx="12" fill="rgba(54,49,56,0.72)"/>',
       '<text x="82" y="30" text-anchor="middle" font-size="11" font-weight="600" fill="#FAF8F4">原创虚拟校门插画</text>',
