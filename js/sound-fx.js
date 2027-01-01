@@ -147,6 +147,14 @@
     ]);
   }
 
+  function playResonance() {
+    // 审美共鸣满格时的清透双音和弦
+    return playSeq('resonance', [
+      { freq: 659.25, duration: 0.2, gain: 0.18, wave: 'sine', delay: 0 },
+      { freq: 987.77, duration: 0.28, gain: 0.2, wave: 'triangle', delay: 0.06 }
+    ]);
+  }
+
   function playShieldBlock() {
     return playSeq('shield_block', [
       { freq: 240, endFreq: 170, duration: 0.14, gain: 0.22, wave: 'sawtooth', delay: 0 },
@@ -236,6 +244,7 @@
     playTap: playTap,
     playSliderTick: playSliderTick,
     playHint: playHint,
+    playResonance: playResonance,
     playShieldBlock: playShieldBlock,
     playBossDefeat: playBossDefeat,
     playCertPop: playCertPop,

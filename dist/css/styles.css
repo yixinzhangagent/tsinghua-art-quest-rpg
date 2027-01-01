@@ -1489,11 +1489,77 @@ textarea {
 
 /* 独立打怪战斗视图（手机单屏极致紧凑） */
 .battle-view {
+  position: relative;
   min-height: calc(100dvh - var(--topbar-h));
   padding: 8px 12px calc(18px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow: hidden;
+}
+
+.battle-crit-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.crit-slash-beam {
+  position: absolute;
+  width: 140%;
+  height: 18px;
+  background: linear-gradient(90deg, transparent 0%, rgba(235, 198, 120, 0.92) 35%, rgba(250, 244, 232, 0.98) 50%, rgba(145, 118, 166, 0.88) 70%, transparent 100%);
+  transform: rotate(-18deg) scaleX(0);
+  box-shadow: 0 0 22px rgba(235, 198, 120, 0.72);
+  animation: critSlashSweep 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes critSlashSweep {
+  0% { transform: rotate(-18deg) scaleX(0); opacity: 0; }
+  35% { transform: rotate(-18deg) scaleX(1.05); opacity: 1; }
+  100% { transform: rotate(-18deg) scaleX(1.2); opacity: 0; }
+}
+
+.crit-dmg-pop {
+  position: relative;
+  z-index: 2;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #53455F 0%, #9E684A 100%);
+  border: 2px solid #F0CFA0;
+  color: #FAF6EE;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  box-shadow: 0 10px 26px rgba(54, 49, 56, 0.36);
+  animation: critDmgRise 0.58s cubic-bezier(0.22, 1.38, 0.36, 1) forwards;
+}
+
+@keyframes critDmgRise {
+  0% { transform: translateY(18px) scale(0.5); opacity: 0; }
+  45% { transform: translateY(-10px) scale(1.1); opacity: 1; }
+  100% { transform: translateY(-42px) scale(0.98); opacity: 0; }
+}
+
+.crit-spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  opacity: 0;
+  animation: critSparkFly 0.52s ease-out forwards;
+}
+
+@keyframes critSparkFly {
+  0% { transform: translate(-50%, -50%) scale(0.6) rotate(0deg); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.1) rotate(140deg); opacity: 0; }
 }
 
 .battle-topbar {

@@ -606,7 +606,7 @@ function runSuite() {
   });
 
   console.log('\n=== 4. RPG 音效引擎（Mock AudioContext 实测） ===');
-  tracker.check('全部 9 项音效调度正频率振荡器、静音零发声、toggle 恢复', () => {
+  tracker.check('全部 10 项音效调度正频率振荡器、静音零发声、toggle 恢复', () => {
     const soundEnv = createSandbox();
     const Sound = soundEnv.ArtQuestRPG.Sound;
     const instances = soundEnv.audioMock.instances;
@@ -631,6 +631,7 @@ function runSuite() {
       ['playTap', () => Sound.playTap()],
       ['playSliderTick', () => { soundEnv.advanceTime(120); return Sound.playSliderTick(); }],
       ['playHint', () => Sound.playHint()],
+      ['playResonance', () => Sound.playResonance()],
       ['playShieldBlock', () => Sound.playShieldBlock()],
       ['playBossDefeat(false)', () => Sound.playBossDefeat(false)],
       ['playBossDefeat(true)', () => Sound.playBossDefeat(true)],
@@ -662,7 +663,7 @@ function runSuite() {
     assert.strictEqual(Sound.playTap(), true);
     assert.ok(countPositiveOscillators() > beforeExtraTap, 'toggle() 后正常音效可继续发声');
 
-    return `9/9 音效正常发声，静音拦截，toggle 恢复`;
+    return `10/10 音效正常发声，静音拦截，toggle 恢复`;
   });
 
   console.log('\n=== 5. 隔离存档、星级、画框、副本、图谱、任务池与透明榜单 ===');

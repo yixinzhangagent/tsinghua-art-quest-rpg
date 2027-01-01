@@ -32,6 +32,7 @@
     battleBossHp: 100,
     battleBossMood: 'idle',
     battleClearedThisRun: false,
+    battleWasAllLocked: false,
     battleMount: null,
     certLevelId: 1,
     certRewardExp: 0,
@@ -44,7 +45,8 @@
     dungeonFeedbackHit: false,
     gateAnimOpen: false,
     toastTimer: null,
-    popTimer: null
+    popTimer: null,
+    critFxTimer: null
   };
 
   function byId(id) {
@@ -826,7 +828,14 @@
     appState.battleBossHp = 100;
     appState.battleBossMood = 'idle';
     appState.battleClearedThisRun = false;
+    appState.battleWasAllLocked = false;
     appState.activePhase = lv.phase;
+
+    const critFx = byId('battle-crit-fx');
+    if (critFx) {
+      critFx.hidden = true;
+      critFx.innerHTML = '';
+    }
 
     byId('view-hub').hidden = true;
     byId('view-battle').hidden = false;
@@ -895,6 +904,11 @@
     }
 
     if (!appState.battleClearedThisRun) {
+      if (res.allLocked && !appState.battleWasAllLocked) {
+        Sound.playResonance();
+      }
+      appState.battleWasAllLocked = Boolean(res.allLocked);
+
       bossBar.classList.toggle('is-vulnerable', Boolean(res.allLocked));
       if (res.allLocked) {
         tauntEl.textContent = lv.id === 1
@@ -908,6 +922,32 @@
         atkBtn.textContent = '⚔️ 发动审美破障';
       }
     }
+  }
+
+  function triggerCritBurstFx() {
+    const fx = byId('battle-crit-fx');
+    if (!fx) return;
+    const sparks = [
+      { dx: -112, dy: -66, col: '#DFBC7E' },
+      { dx: 118, dy: -54, col: '#9B84AD' },
+      { dx: -96, dy: 58, col: '#7EA298' },
+      { dx: 102, dy: 64, col: '#C98A77' },
+      { dx: -44, dy: -96, col: '#E8CC92' },
+      { dx: 52, dy: -92, col: '#FAF4E8' },
+      { dx: -136, dy: 4, col: '#B296C2' },
+      { dx: 138, dy: 8, col: '#DFBC7E' }
+    ].map(function (s) {
+      return `<span class="crit-spark" style="--dx:${s.dx}px;--dy:${s.dy}px;background:${s.col};"></span>`;
+    }).join('');
+    fx.innerHTML = `<div class="crit-slash-beam"></div>${sparks}<div class="crit-dmg-pop">-100 HP 审美暴击！</div>`;
+    fx.hidden = false;
+    if (appState.critFxTimer) {
+      clearTimeout(appState.critFxTimer);
+    }
+    appState.critFxTimer = setTimeout(function () {
+      fx.hidden = true;
+      fx.innerHTML = '';
+    }, 620);
   }
 
   function syncBossVisual() {
@@ -1008,9 +1048,12 @@
 
     appState.battleBossHp = 0;
     appState.battleBossMood = 'purified';
+    byId('battle-boss-bar').classList.remove('is-vulnerable');
+    byId('btn-battle-attack').classList.remove('is-ultimate');
     syncBossVisual();
     shakeBossBar();
     renderTopBar();
+    triggerCritBurstFx();
 
     fb.className = 'battle-feedback-bubble is-crit';
     fb.textContent = '💥 审美暴击 -100 HP！';
@@ -1022,7 +1065,7 @@
     }
     appState.popTimer = setTimeout(function () {
       openCertModal(lv.id, gainExp, gainCoins, false);
-    }, 260);
+    }, 520);
   }
 
   // ---------------------------------------------------------------------------
