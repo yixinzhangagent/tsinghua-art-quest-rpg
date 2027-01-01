@@ -499,6 +499,38 @@ function runSuite() {
     return '冷色/偏红/刺眼三向反馈、有效反例与小猫三态均响应';
   });
 
+  tracker.check('inspectResonance 四机制返回结构与不剧透原则', () => {
+    const l1 = RPG.getLevelById(1);
+    const l1Init = RPG.BattleStage.inspectResonance(l1, RPG.BattleStage.getInitialAttempt(l1));
+    assert.strictEqual(l1Init.mode, 'tuner');
+    assert.strictEqual(l1Init.totalCount, 2);
+    assert.strictEqual(l1Init.matchedCount, 0);
+    assert.strictEqual(l1Init.allLocked, false);
+
+    const l1Half = RPG.BattleStage.inspectResonance(l1, { values: { hue: 30, saturation: 92 } });
+    assert.strictEqual(l1Half.matchedCount, 1);
+    assert.strictEqual(l1Half.allLocked, false);
+
+    const l1Full = RPG.BattleStage.inspectResonance(l1, RPG.BattleStage.getPassingAttempt(l1));
+    assert.strictEqual(l1Full.matchedCount, 2);
+    assert.strictEqual(l1Full.allLocked, true);
+
+    const l2 = RPG.getLevelById(2);
+    const l2Pass = RPG.BattleStage.inspectResonance(l2, RPG.BattleStage.getPassingAttempt(l2));
+    assert.strictEqual(l2Pass.allLocked, false, 'composition_frame 不得提前剧透正确答案');
+    assert.strictEqual(l2Pass.ready, true);
+
+    const l4 = RPG.getLevelById(4);
+    const l4Pass = RPG.BattleStage.inspectResonance(l4, RPG.BattleStage.getPassingAttempt(l4));
+    assert.strictEqual(l4Pass.allLocked, false, 'visual_choice 不得提前剧透正确答案');
+
+    const l3 = RPG.getLevelById(3);
+    const l3Pass = RPG.BattleStage.inspectResonance(l3, RPG.BattleStage.getPassingAttempt(l3));
+    assert.strictEqual(l3Pass.mode, 'workshop');
+    assert.strictEqual(l3Pass.allLocked, false, 'makeover_workshop 不得提前剧透正确答案');
+    return '4 机制结构正确，tuner 封印精准且选择/工坊零剧透';
+  });
+
   tracker.check('L2 取景大热区 r="30" 与 4 个 data-spot-id', () => {
     const l2 = RPG.getLevelById(2);
     const svg = RPG.BattleStage.renderSceneSvg(l2, RPG.BattleStage.getInitialAttempt(l2));

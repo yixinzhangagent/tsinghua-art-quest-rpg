@@ -847,6 +847,7 @@
     byId('btn-battle-attack').textContent = '⚔️ 发动审美破障';
 
     syncBossVisual();
+    syncBattleResonance();
 
     if (appState.battleMount && typeof appState.battleMount.destroy === 'function') {
       appState.battleMount.destroy();
@@ -862,12 +863,50 @@
       {
         onAttemptChange: function (nextAttempt) {
           appState.battleAttempt = nextAttempt;
+          syncBattleResonance();
         }
       }
     );
 
     if (typeof root.scrollTo === 'function') {
       root.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }
+
+  function syncBattleResonance() {
+    if (!appState.inBattle) return;
+    const lv = RPG.getLevelById(appState.battleLevelId);
+    const res = Stage.inspectResonance(lv, appState.battleAttempt);
+    const bar = byId('battle-resonance-bar');
+    const bossBar = byId('battle-boss-bar');
+    const tauntEl = byId('battle-boss-taunt');
+    const atkBtn = byId('btn-battle-attack');
+
+    if (bar) {
+      bar.classList.toggle('is-max', Boolean(res.allLocked));
+      if (res.mode === 'tuner') {
+        const sealsHtml = res.seals.map(function (s) {
+          return `<span class="res-seal${s.locked ? ' is-locked' : ''}">${s.locked ? '✦' : '○'} ${escapeHtml(s.label)}</span>`;
+        }).join('');
+        bar.innerHTML = `${sealsHtml}<span>${escapeHtml(res.allLocked ? '共鸣满格！' : `${res.matchedCount}/${res.totalCount}`)}</span>`;
+      } else {
+        bar.innerHTML = `<span>${escapeHtml(res.summaryText)}</span>`;
+      }
+    }
+
+    if (!appState.battleClearedThisRun) {
+      bossBar.classList.toggle('is-vulnerable', Boolean(res.allLocked));
+      if (res.allLocked) {
+        tauntEl.textContent = lv.id === 1
+          ? '😱 寒冰护盾融化了！别按破障钮！'
+          : '😱 审美共鸣满格，护盾即将碎裂！';
+        atkBtn.classList.add('is-ultimate');
+        atkBtn.textContent = lv.id === 1 ? '💥 共鸣满格 · 一击破冰必杀！' : '💥 共鸣满格 · 发动必杀破障！';
+      } else {
+        tauntEl.textContent = lv.bossTaunt;
+        atkBtn.classList.remove('is-ultimate');
+        atkBtn.textContent = '⚔️ 发动审美破障';
+      }
     }
   }
 
@@ -923,14 +962,25 @@
 
     if (!result.passed) {
       Sound.playShieldBlock();
+      const res = Stage.inspectResonance(lv, appState.battleAttempt);
       appState.battleWrongTries += 1;
       appState.battleBossMood = 'hit';
+      let partialPrefix = '';
+      if (res.mode === 'tuner' && res.matchedCount > 0 && res.totalCount > 0) {
+        appState.battleBossHp = Math.min(
+          appState.battleBossHp,
+          Math.max(30, 100 - Math.round((res.matchedCount / res.totalCount) * 70))
+        );
+        partialPrefix = `⚡ 已击裂 ${res.matchedCount}/${res.totalCount} 层护盾！`;
+      }
       syncBossVisual();
       shakeBossBar();
       appState.save = Storage.recordFailedAttempt(appState.save, lv.id);
       persist();
       fb.className = 'battle-feedback-bubble is-block';
-      fb.textContent = `🛡️ 护盾格挡：${result.feedback}`;
+      fb.textContent = partialPrefix
+        ? `${partialPrefix}${result.feedback}`
+        : `🛡️ 护盾格挡：${result.feedback}`;
       setTimeout(function () {
         if (!appState.battleClearedThisRun && appState.inBattle) {
           appState.battleBossMood = 'idle';

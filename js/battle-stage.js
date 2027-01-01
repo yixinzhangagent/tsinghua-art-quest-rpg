@@ -2327,10 +2327,125 @@
     };
   }
 
+  // 实时审美共鸣检测（color_tuner 展示甜点封印进度；其他机制绝不提前剧透正确选项）
+  function inspectResonance(level, attempt) {
+    if (!level || !level.mechanicConfig) {
+      return { mode: 'unknown', matchedCount: 0, totalCount: 0, seals: [], allLocked: false, ready: false, summaryText: '' };
+    }
+    const cfg = level.mechanicConfig;
+    const att = attempt || getInitialAttempt(level);
+
+    if (level.mechanicType === 'color_tuner') {
+      const vals = att.values || {};
+      const ranges = (cfg.targetRule && cfg.targetRule.ranges) || [];
+      const ctrlMap = new Map();
+      for (let i = 0; i < cfg.controls.length; i += 1) {
+        ctrlMap.set(cfg.controls[i].id, cfg.controls[i]);
+      }
+      const seals = [];
+      let matchedCount = 0;
+      for (let i = 0; i < ranges.length; i += 1) {
+        const r = ranges[i];
+        const ctrl = ctrlMap.get(r.controlId);
+        const v = Number(vals[r.controlId]);
+        const inMin = !Number.isFinite(Number(r.min)) || v >= Number(r.min);
+        const inMax = !Number.isFinite(Number(r.max)) || v <= Number(r.max);
+        const locked = Number.isFinite(v) && inMin && inMax;
+        if (locked) {
+          matchedCount += 1;
+        }
+        seals.push({
+          id: r.controlId,
+          label: ctrl ? ctrl.label : r.controlId,
+          locked: locked
+        });
+      }
+      const diff = cfg.targetRule && cfg.targetRule.minDiff;
+      if (diff) {
+        const hi = Number(vals[diff.higherId]);
+        const lo = Number(vals[diff.lowerId]);
+        const req = readMinDiffThreshold(diff);
+        const locked = Number.isFinite(hi) && Number.isFinite(lo) && (hi - lo >= req);
+        if (locked) {
+          matchedCount += 1;
+        }
+        seals.push({
+          id: 'min_diff',
+          label: `对比≥${req}`,
+          locked: locked
+        });
+      }
+      const totalCount = seals.length;
+      const allLocked = totalCount > 0 && matchedCount === totalCount;
+      let summaryText = `已锁定 ${matchedCount}/${totalCount} 枚审美封印`;
+      if (allLocked) {
+        summaryText = totalCount === 2 ? '✦ 双重审美共鸣满格 · 可一击必杀！' : '✦ 审美共鸣满格 · 可一击必杀！';
+      } else if (matchedCount === 0) {
+        summaryText = '拖动滑块锁定全部审美封印';
+      }
+      return {
+        mode: 'tuner',
+        matchedCount: matchedCount,
+        totalCount: totalCount,
+        seals: seals,
+        allLocked: allLocked,
+        ready: true,
+        summaryText: summaryText
+      };
+    }
+
+    if (level.mechanicType === 'composition_frame') {
+      const selected = cfg.spots.find(function (s) { return s.id === att.selectedSpotId; });
+      return {
+        mode: 'choice',
+        matchedCount: selected ? 1 : 0,
+        totalCount: 1,
+        seals: [],
+        allLocked: false,
+        ready: Boolean(selected),
+        summaryText: selected ? `🎯 已锁定「${selected.label}」· 点击发动审美破障` : '👆 请先点选画面圆点锁定取景位置'
+      };
+    }
+
+    if (level.mechanicType === 'visual_choice') {
+      const selected = cfg.cards.find(function (c) { return c.id === att.selectedCardId; });
+      return {
+        mode: 'choice',
+        matchedCount: selected ? 1 : 0,
+        totalCount: 1,
+        seals: [],
+        allLocked: false,
+        ready: Boolean(selected),
+        summaryText: selected ? `🎯 已选定「${selected.title}」· 点击发动审美破障` : '👀 请先点选 1 张方案卡锁定目标'
+      };
+    }
+
+    const sels = att.selections || {};
+    let changedCount = 0;
+    for (let i = 0; i < cfg.aspects.length; i += 1) {
+      const asp = cfg.aspects[i];
+      if (sels[asp.id] && sels[asp.id] !== asp.initialOptionId) {
+        changedCount += 1;
+      }
+    }
+    return {
+      mode: 'workshop',
+      matchedCount: changedCount,
+      totalCount: cfg.aspects.length,
+      seals: [],
+      allLocked: false,
+      ready: changedCount > 0,
+      summaryText: changedCount === 0
+        ? `🛠️ 请至少调整 1 项方案（共 ${cfg.aspects.length} 项）`
+        : `🛠️ 已调校 ${changedCount}/${cfg.aspects.length} 项改造方案 · 可随时出招`
+    };
+  }
+
   ArtQuestRPG.BattleStage = {
     getInitialAttempt: getInitialAttempt,
     getPassingAttempt: getPassingAttempt,
     evaluateAttempt: evaluateAttempt,
+    inspectResonance: inspectResonance,
     renderSceneSvg: renderSceneSvg,
     mount: mount
   };
