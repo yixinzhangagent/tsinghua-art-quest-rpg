@@ -1072,6 +1072,42 @@
   // 证书“嘣！”弹窗 & 虚拟院长总策展纪念证
   // ---------------------------------------------------------------------------
 
+  function buildNextLevelHookHtml(levelId) {
+    if (levelId >= 20) {
+      return '';
+    }
+    const nextLv = RPG.getLevelById(levelId + 1);
+    const nextRank = RPG.getLevelTargetRank(nextLv.id);
+    if (levelId === 1) {
+      return [
+        '<div class="cert-next-hook-card is-l1-hook">',
+        '<div class="cert-rankup-pill">🎓 晋级临门一脚：再胜 1 关正式脱离「小白」！</div>',
+        '<div class="cert-leap-strip"><span>小白（审美开眼）</span><span class="leap-arrow">━━▶</span><strong>本科一（虚拟一年级）</strong></div>',
+        '<div class="cert-next-preview">',
+        `<div class="cert-next-avatar">${RPG.renderMonsterSvg(2, 'idle', 42)}</div>`,
+        '<div class="cert-next-info">',
+        `<div class="cert-next-title">第 2 关 · ${escapeHtml(nextLv.title)}</div>`,
+        `<div class="cert-next-sub">战书：${escapeHtml(nextLv.bossName)} · 📸 点九宫格 15 秒学会神级构图！</div>`,
+        '</div>',
+        '</div>',
+        '</div>'
+      ].join('');
+    }
+    const nextShort = nextRank.rankName.replace(/（.*）/, '');
+    return [
+      '<div class="cert-next-hook-card">',
+      `<div class="cert-rankup-pill">⚔️ 下一战晋升：${escapeHtml(nextRank.rankFullTitle)}</div>`,
+      '<div class="cert-next-preview">',
+      `<div class="cert-next-avatar">${RPG.renderMonsterSvg(nextLv.id, 'idle', 38)}</div>`,
+      '<div class="cert-next-info">',
+      `<div class="cert-next-title">第 ${nextLv.id} 关 · ${escapeHtml(nextLv.title)}</div>`,
+      `<div class="cert-next-sub">迎战「${escapeHtml(nextLv.bossName)}」 · 晋级${escapeHtml(nextShort)}</div>`,
+      '</div>',
+      '</div>',
+      '</div>'
+    ].join('');
+  }
+
   function openCertModal(levelId, rewardExp, rewardCoins, fromArchive) {
     const lv = RPG.getLevelById(levelId);
     const rec = appState.save.levelRecords[String(lv.id)];
@@ -1093,12 +1129,14 @@
       ? '<span class="meta-chip is-purple">档案重看纪念证</span>'
       : `<span class="meta-chip is-purple">+${appState.certRewardExp} EXP</span><span class="meta-chip is-gold">+${appState.certRewardCoins} 虚拟金币</span>`;
 
+    const hookHtml = buildNextLevelHookHtml(lv.id);
+
     byId('cert-modal-body').innerHTML = [
       '<div class="cert-badge-wrap">',
-      RPG.renderBadgeSvg(lv.id, 66),
+      RPG.renderBadgeSvg(lv.id, 58),
       `<div class="cert-code">${escapeHtml(cert.certificateCode)}</div>`,
       `<h2 class="cert-main-title" id="cert-modal-title">${escapeHtml(cert.certificateTitle)}</h2>`,
-      `<div class="star-text" style="font-size:16px;" aria-label="${cert.stars}星">${renderStars(cert.stars)}</div>`,
+      `<div class="star-text" style="font-size:15px;" aria-label="${cert.stars}星">${renderStars(cert.stars)}</div>`,
       `<div class="cert-rank-tag">${escapeHtml(cert.virtualRankTitle)} · ${escapeHtml(cert.knowledgeTitle)}</div>`,
       '</div>',
       `<div class="cert-reward-row">${rewardsHtml}</div>`,
@@ -1107,17 +1145,23 @@
       `<p><strong>核心原理：</strong>${escapeHtml(lv.explanation.summary)}</p>`,
       `<p><strong>生活即用：</strong>${escapeHtml(lv.explanation.dailyTip)}</p>`,
       '<details class="studio-details">',
-      '<summary class="studio-summary" style="min-height:32px;font-size:12.5px;color:var(--purple-deep);"><span>展开美院小课堂</span><span>▾</span></summary>',
-      `<p style="margin-top:6px;color:var(--ink-muted);font-size:12px;">${escapeHtml(lv.explanation.deepNote)}</p>`,
+      '<summary class="studio-summary" style="min-height:30px;font-size:12px;color:var(--purple-deep);"><span>展开美院小课堂</span><span>▾</span></summary>',
+      `<p style="margin-top:4px;color:var(--ink-muted);font-size:11.5px;">${escapeHtml(lv.explanation.deepNote)}</p>`,
       '</details>',
-      '</div>'
+      '</div>',
+      hookHtml
     ].join('');
 
     const nextBtn = byId('btn-cert-next');
+    nextBtn.classList.remove('is-pulse-cta');
     if (lv.id >= 20) {
       nextBtn.textContent = '🎓 查看院长纪念证';
+    } else if (lv.id === 1) {
+      nextBtn.textContent = '🚀 闯第 2 关 · 升本科一！';
+      nextBtn.classList.add('is-pulse-cta');
     } else {
-      nextBtn.textContent = `下一关（第 ${lv.id + 1} 关）`;
+      const nextShort = RPG.getLevelTargetRank(lv.id + 1).rankName.replace(/（.*）/, '');
+      nextBtn.textContent = `⚔️ 第 ${lv.id + 1} 关 · 升${nextShort}`;
     }
 
     Sound.playCertPop();
