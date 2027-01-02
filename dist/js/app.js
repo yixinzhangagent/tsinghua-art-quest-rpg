@@ -37,6 +37,7 @@
     certLevelId: 1,
     certRewardExp: 0,
     certRewardCoins: 0,
+    certWinningAttempt: null,
     dungeonActiveId: null,
     dungeonRoundIdx: 0,
     dungeonMistakes: 0,
@@ -44,6 +45,10 @@
     dungeonFeedback: '',
     dungeonFeedbackHit: false,
     gateAnimOpen: false,
+    gateIsReplay: false,
+    gateMagicPct: 68,
+    gateMagicChimePlayed: false,
+    gateAwakenRafId: null,
     toastTimer: null,
     popTimer: null,
     critFxTimer: null
@@ -121,6 +126,22 @@
     const sndBtn = byId('btn-sound-toggle');
     sndBtn.textContent = sndOn ? '🔊' : '🔇';
     sndBtn.setAttribute('aria-pressed', sndOn ? 'true' : 'false');
+
+    const streak = Number(appState.save.currentStreak) || 0;
+    const streakEl = byId('hud-streak-pill');
+    if (streakEl) {
+      streakEl.hidden = streak <= 0;
+      if (streak > 0) {
+        streakEl.textContent = `🔥 连闯 ${streak}`;
+      }
+    }
+
+    const claimableCount = Atlas.evaluateQuests(appState.save).filter(function (q) { return q.claimable; }).length;
+    const navBadge = byId('nav-quest-badge');
+    if (navBadge) {
+      navBadge.hidden = claimableCount <= 0;
+      navBadge.textContent = String(claimableCount);
+    }
   }
 
   function switchTab(tabId) {
@@ -237,25 +258,46 @@
       `<span class="hero-stat-chip">总星：★ ${totalStars} / 60</span>`
     ].join('');
 
+    // 美育四维眼力进度仪表盘（让成长体系一眼明明白白）
+    const allLevels = RPG.getAllLevels();
+    const pillarMeta = [
+      { key: 'color', icon: '🎨', label: '色彩' },
+      { key: 'composition', icon: '📐', label: '构图' },
+      { key: 'expression', icon: '✨', label: '视觉表达' },
+      { key: 'daily', icon: '🌿', label: '日常审美' }
+    ];
+    const skillGrid = byId('campus-skill-grid');
+    if (skillGrid) {
+      skillGrid.innerHTML = pillarMeta.map(function (pm) {
+        const subset = allLevels.filter(function (lv) { return lv.dimension === pm.key; });
+        const done = subset.filter(function (lv) { return appState.save.clearedIds.includes(lv.id); }).length;
+        const pct = subset.length > 0 ? Math.round((done / subset.length) * 100) : 0;
+        return [
+          '<div class="skill-pillar">',
+          `<div class="skill-pillar-top"><span>${pm.icon} ${pm.label}</span><strong>${done}/${subset.length}</strong></div>`,
+          `<div class="skill-pillar-track"><div class="skill-pillar-fill" style="width:${pct}%;"></div></div>`,
+          '</div>'
+        ].join('');
+      }).join('');
+    }
+
     const roadmapEl = byId('campus-rank-roadmap');
     roadmapEl.classList.toggle('is-urgent', clearedCount === 1);
     roadmapEl.classList.toggle('is-dean', clearedCount >= 20);
     roadmapEl.innerHTML = buildRankRoadmapHtml(clearedCount);
 
+    // 聚光卡已呈现唯一醒目的主战大按钮，仅在全通巡礼时额外显示快捷入口避免视觉重复
     const ctaBtn = byId('btn-continue-battle');
-    if (clearedCount === 0) {
-      ctaBtn.textContent = '⚔️ 首战：破冰第 1 关';
-    } else if (clearedCount >= 20) {
+    ctaBtn.hidden = clearedCount < 20;
+    if (clearedCount >= 20) {
       ctaBtn.textContent = '🏆 院长巡礼：重战第 20 关刷星';
-    } else {
-      ctaBtn.textContent = `⚔️ 继续讨伐第 ${nextId} 关`;
     }
 
     // 当前主战 Boss 聚光卡
     const targetLv = RPG.getLevelById(nextId);
     const isAllCleared = clearedCount >= 20;
     const spotlightRibbon = clearedCount === 0
-      ? '🔥 新生破冰首战 · 约 20 秒直觉通关'
+      ? '🔥 新生破冰首战 · 约 15 秒直觉通关'
       : (clearedCount === 1
         ? '🎓 升入【本科一】晋级战 · 约 15 秒'
         : (isAllCleared ? '👑 院长满星巡礼推荐' : `⚔️ 当前主线讨伐 · 第 ${targetLv.id} 关`));
@@ -273,6 +315,7 @@
       '<div class="spotlight-info">',
       `<div class="spotlight-title">第 ${targetLv.id} 关 · ${escapeHtml(targetLv.title)}</div>`,
       `<p class="spotlight-taunt">${escapeHtml(targetLv.bossName)}：“${escapeHtml(targetLv.bossTaunt)}”</p>`,
+      `<div class="spotlight-skill-gain">💡 秒懂：${escapeHtml(targetLv.explanation.summary)}</div>`,
       `<div class="spotlight-loot">${escapeHtml(lootLine)}</div>`,
       '</div>',
       '</div>',
@@ -289,7 +332,6 @@
     }
 
     // 4 期分段切换胶囊（含每期通关进度）
-    const allLevels = RPG.getAllLevels();
     const phaseHtml = RPG.PHASES.map(function (p) {
       const active = p.id === appState.activePhase;
       const phaseLevels = allLevels.filter(function (lv) { return lv.phase === p.id; });
@@ -340,6 +382,7 @@
         `<span>${cleared ? '已净化' : '迷障怪'}：${escapeHtml(lv.bossName)}</span>`,
         `<span class="star-text" aria-label="${stars}星">${renderStars(stars)}</span>`,
         '</div>',
+        `<div class="boss-skill-line">💡 ${escapeHtml(lv.explanation.summary)}</div>`,
         '</div>',
         btnHtml,
         '</article>'
@@ -893,13 +936,19 @@
 
     if (bar) {
       bar.classList.toggle('is-max', Boolean(res.allLocked));
+      const insight = typeof Stage.inspectLiveInsight === 'function'
+        ? Stage.inspectLiveInsight(lv, appState.battleAttempt)
+        : '';
+      const insightHtml = insight
+        ? `<div class="res-insight-line">${escapeHtml(insight)}</div>`
+        : '';
       if (res.mode === 'tuner') {
         const sealsHtml = res.seals.map(function (s) {
           return `<span class="res-seal${s.locked ? ' is-locked' : ''}">${s.locked ? '✦' : '○'} ${escapeHtml(s.label)}</span>`;
         }).join('');
-        bar.innerHTML = `${sealsHtml}<span>${escapeHtml(res.allLocked ? '共鸣满格！' : `${res.matchedCount}/${res.totalCount}`)}</span>`;
+        bar.innerHTML = `<div class="res-seal-row">${sealsHtml}<span>${escapeHtml(res.allLocked ? '共鸣满格！' : `${res.matchedCount}/${res.totalCount}`)}</span></div>${insightHtml}`;
       } else {
-        bar.innerHTML = `<span>${escapeHtml(res.summaryText)}</span>`;
+        bar.innerHTML = `<div class="res-seal-row"><span>${escapeHtml(res.summaryText)}</span></div>${insightHtml}`;
       }
     }
 
@@ -1032,6 +1081,7 @@
 
     // 破障暴击通关！
     appState.battleClearedThisRun = true;
+    appState.certWinningAttempt = JSON.parse(JSON.stringify(appState.battleAttempt));
     const prevExp = appState.save.exp;
     const prevCoins = appState.save.coins;
     const isReplay = appState.save.clearedIds.includes(lv.id);
@@ -1127,30 +1177,92 @@
 
     const rewardsHtml = fromArchive
       ? '<span class="meta-chip is-purple">档案重看纪念证</span>'
-      : `<span class="meta-chip is-purple">+${appState.certRewardExp} EXP</span><span class="meta-chip is-gold">+${appState.certRewardCoins} 虚拟金币</span>`;
+      : [
+          `<span class="meta-chip is-purple">+${appState.certRewardExp} EXP</span>`,
+          `<span class="meta-chip is-gold">+${appState.certRewardCoins} 虚拟金币</span>`,
+          cert.stars === 3 ? '<span class="meta-chip is-sage">⚡ 一击开眼满星</span>' : '',
+          (Number(appState.save.currentStreak) || 0) > 0 ? `<span class="meta-chip is-rose">🔥 连闯 ${appState.save.currentStreak}</span>` : ''
+        ].join('');
+
+    // 通关前后视觉同屏对比卡（明明白白看见自己改出了什么惊艳变化）
+    const beforeAttempt = Stage.getInitialAttempt(lv);
+    const afterAttempt = (!fromArchive && appState.certWinningAttempt)
+      ? appState.certWinningAttempt
+      : Stage.getPassingAttempt(lv);
+    const compareHtml = [
+      '<div class="cert-compare-grid" aria-label="破障前后效果对比">',
+      '<div class="cert-compare-item is-before">',
+      '<span class="cert-compare-tag">❌ 破障前</span>',
+      `<div class="cert-compare-svg">${Stage.renderSceneSvg(lv, beforeAttempt, { isThumbnail: true })}</div>`,
+      '</div>',
+      '<div class="cert-compare-item is-after">',
+      '<span class="cert-compare-tag">✨ 破障后 · 你的作品</span>',
+      `<div class="cert-compare-svg">${Stage.renderSceneSvg(lv, afterAttempt, { isThumbnail: true })}</div>`,
+      '</div>',
+      '</div>'
+    ].join('');
+
+    // 通关即领悬赏宝箱（不打断心流，当场爆金币）
+    const claimableQuests = fromArchive
+      ? []
+      : Atlas.evaluateQuests(appState.save).filter(function (q) { return q.claimable; });
+    let chestHtml = '';
+    if (claimableQuests.length > 0) {
+      const totalQExp = claimableQuests.reduce(function (s, q) { return s + q.rewardExp; }, 0);
+      const totalQCoins = claimableQuests.reduce(function (s, q) { return s + q.rewardCoins; }, 0);
+      const labelTitle = claimableQuests.length === 1
+        ? `悬赏达成「${claimableQuests[0].title}」`
+        : `达成 ${claimableQuests.length} 项新悬赏`;
+      chestHtml = `<button type="button" class="cert-chest-btn rpg-touch" id="btn-cert-claim-chest">🎁 ${escapeHtml(labelTitle)} · 点此开箱领 +${totalQExp} EXP +${totalQCoins} 🪙</button>`;
+    }
 
     const hookHtml = buildNextLevelHookHtml(lv.id);
 
     byId('cert-modal-body').innerHTML = [
       '<div class="cert-badge-wrap">',
-      RPG.renderBadgeSvg(lv.id, 58),
+      RPG.renderBadgeSvg(lv.id, 48),
       `<div class="cert-code">${escapeHtml(cert.certificateCode)}</div>`,
       `<h2 class="cert-main-title" id="cert-modal-title">${escapeHtml(cert.certificateTitle)}</h2>`,
-      `<div class="star-text" style="font-size:15px;" aria-label="${cert.stars}星">${renderStars(cert.stars)}</div>`,
+      `<div class="star-text" style="font-size:14px;" aria-label="${cert.stars}星">${renderStars(cert.stars)}</div>`,
       `<div class="cert-rank-tag">${escapeHtml(cert.virtualRankTitle)} · ${escapeHtml(cert.knowledgeTitle)}</div>`,
       '</div>',
       `<div class="cert-reward-row">${rewardsHtml}</div>`,
-      `<p class="cert-disclaimer-line">${escapeHtml(RPG.CERT_DISCLAIMER_TEXT)}</p>`,
+      chestHtml,
+      compareHtml,
       '<div class="cert-learn-card">',
-      `<p><strong>核心原理：</strong>${escapeHtml(lv.explanation.summary)}</p>`,
+      `<p><strong>💡 一句话秒懂：</strong>${escapeHtml(lv.explanation.summary)}</p>`,
       `<p><strong>生活即用：</strong>${escapeHtml(lv.explanation.dailyTip)}</p>`,
       '<details class="studio-details">',
-      '<summary class="studio-summary" style="min-height:30px;font-size:12px;color:var(--purple-deep);"><span>展开美院小课堂</span><span>▾</span></summary>',
+      '<summary class="studio-summary" style="min-height:28px;font-size:11.5px;color:var(--purple-deep);"><span>展开美院小课堂与虚拟声明</span><span>▾</span></summary>',
       `<p style="margin-top:4px;color:var(--ink-muted);font-size:11.5px;">${escapeHtml(lv.explanation.deepNote)}</p>`,
+      `<p class="cert-disclaimer-line" style="margin:6px 0 0;">${escapeHtml(RPG.CERT_DISCLAIMER_TEXT)}</p>`,
       '</details>',
       '</div>',
       hookHtml
     ].join('');
+
+    const chestBtn = byId('btn-cert-claim-chest');
+    if (chestBtn && claimableQuests.length > 0) {
+      chestBtn.addEventListener('click', function () {
+        let claimedExp = 0;
+        let claimedCoins = 0;
+        for (let i = 0; i < claimableQuests.length; i += 1) {
+          const q = claimableQuests[i];
+          if (!appState.save.claimedQuestIds.includes(q.id)) {
+            appState.save = Storage.claimQuestReward(appState.save, q.id, q.rewardExp, q.rewardCoins);
+            claimedExp += q.rewardExp;
+            claimedCoins += q.rewardCoins;
+          }
+        }
+        persist();
+        Sound.playCoin();
+        renderTopBar();
+        chestBtn.disabled = true;
+        chestBtn.classList.add('is-opened');
+        chestBtn.textContent = `✨ 宝箱已开启！已入账 +${claimedExp} EXP / +${claimedCoins} 🪙`;
+        showToast(`🎁 悬赏宝箱开启：+${claimedExp} EXP +${claimedCoins} 币！`);
+      });
+    }
 
     const nextBtn = byId('btn-cert-next');
     nextBtn.classList.remove('is-pulse-cta');
@@ -1195,33 +1307,115 @@
   // 开场入校大门仪式弹窗
   // ---------------------------------------------------------------------------
 
+  function stopGateSweepAnim() {
+    if (appState.gateAwakenRafId && typeof root.cancelAnimationFrame === 'function') {
+      root.cancelAnimationFrame(appState.gateAwakenRafId);
+    }
+    appState.gateAwakenRafId = null;
+  }
+
+  function renderGateMagicFrame(pct, doorsOpen, fromUser) {
+    const safePct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+    appState.gateMagicPct = safePct;
+    const svgBox = byId('gate-modal-svg');
+    svgBox.innerHTML = RPG.renderGateAwakeningSvg(safePct, { doorsOpen: Boolean(doorsOpen) });
+    const slider = byId('gate-magic-slider');
+    if (slider && slider.value !== String(safePct)) {
+      slider.value = String(safePct);
+    }
+    const statusEl = byId('gate-magic-status');
+    if (!statusEl) return;
+    if (doorsOpen) {
+      statusEl.textContent = '✨ 艺堂大门已启！正在带你直达破冰首战…';
+      return;
+    }
+    if (fromUser && safePct >= 82 && !appState.gateMagicChimePlayed) {
+      appState.gateMagicChimePlayed = true;
+      Sound.unlock();
+      Sound.playResonance();
+    }
+    if (safePct >= 82) {
+      statusEl.textContent = '✨ 审美魔镜全开！准备好亲手破冰了吗？';
+    } else if (safePct <= 24) {
+      statusEl.textContent = '❌ 刺眼杂乱迷障态 · 向右拖动瞬间唤醒美院！';
+    } else {
+      statusEl.textContent = '↔ 左右拖动魔镜：看“刺眼杂乱”一秒变“高级耐看”';
+    }
+  }
+
   function openGateModal(isReplay) {
+    stopGateSweepAnim();
     appState.gateAnimOpen = false;
+    appState.gateIsReplay = Boolean(isReplay);
+    appState.gateMagicChimePlayed = false;
+
     const svgBox = byId('gate-modal-svg');
     svgBox.classList.remove('is-opening');
-    svgBox.innerHTML = RPG.renderAcademyGateSvg({ doorsOpen: false });
     byId('btn-gate-close').hidden = !isReplay;
-    byId('btn-gate-enter').disabled = false;
-    byId('btn-gate-enter').textContent = '🚪 推开美院大门 · 入学开战';
+
+    const isFresh = appState.save.clearedIds.length === 0 && !isReplay;
+    const enterBtn = byId('btn-gate-enter');
+    enterBtn.disabled = false;
+    enterBtn.textContent = isFresh
+      ? '🚪 推门直接开闯第 1 关（15秒破冰）'
+      : '🚪 推开美院大门 · 回到闯关大厅';
+    const hubLink = byId('btn-gate-hub');
+    if (hubLink) {
+      hubLink.hidden = !isFresh;
+    }
+
+    renderGateMagicFrame(16, false, false);
     openModal('modal-gate');
+
+    // 打开即播一段 0.9s 的自动惊奇扫光动画（16% → 72%）
+    if (typeof root.requestAnimationFrame === 'function') {
+      const startTs = root.performance && root.performance.now ? root.performance.now() : Date.now();
+      const durationMs = 900;
+      const step = function (nowTs) {
+        const curTs = typeof nowTs === 'number' ? nowTs : Date.now();
+        const t = Math.min(1, Math.max(0, (curTs - startTs) / durationMs));
+        const eased = 1 - Math.pow(1 - t, 3);
+        const pct = Math.round(16 + (72 - 16) * eased);
+        renderGateMagicFrame(pct, false, false);
+        if (t < 1 && !byId('modal-gate').hidden && !appState.gateAnimOpen) {
+          appState.gateAwakenRafId = root.requestAnimationFrame(step);
+        } else {
+          appState.gateAwakenRafId = null;
+        }
+      };
+      appState.gateAwakenRafId = root.requestAnimationFrame(step);
+    } else {
+      renderGateMagicFrame(72, false, false);
+    }
   }
 
   function handleGateEnter() {
+    stopGateSweepAnim();
     Sound.unlock();
     Sound.playGateOpen();
     appState.gateAnimOpen = true;
     const svgBox = byId('gate-modal-svg');
     svgBox.classList.add('is-opening');
-    svgBox.innerHTML = RPG.renderAcademyGateSvg({ doorsOpen: true });
-    byId('btn-gate-enter').disabled = true;
-    byId('btn-gate-enter').textContent = '✨ 艺堂大门已启 · 首战破冰开启！';
+    renderGateMagicFrame(100, true, false);
+    const enterBtn = byId('btn-gate-enter');
+    enterBtn.disabled = true;
+
+    const shouldLaunchL1 = appState.save.clearedIds.length === 0 && !appState.gateIsReplay;
+    enterBtn.textContent = shouldLaunchL1
+      ? '✨ 大门开启 · 直达第 1 关破冰！'
+      : '✨ 艺堂大门已启 · 欢迎回来！';
 
     setTimeout(function () {
       appState.save.gateOpened = true;
       persist();
       closeModal('modal-gate');
-      renderCampus();
-    }, 600);
+      if (shouldLaunchL1) {
+        startBattle(1);
+        showToast('✨ 已推门入堂 · 第 1 关破冰首战开启！');
+      } else {
+        renderCampus();
+      }
+    }, 520);
   }
 
   // ---------------------------------------------------------------------------
@@ -1299,11 +1493,53 @@
     byId('btn-battle-hint').addEventListener('click', handleBattleHint);
     byId('btn-battle-attack').addEventListener('click', handleBattleAttack);
 
-    // 校门弹窗
+    // 校门「审美魔镜」互动与推门按钮
     byId('btn-gate-enter').addEventListener('click', handleGateEnter);
+    byId('btn-gate-hub').addEventListener('click', function () {
+      stopGateSweepAnim();
+      Sound.playTap();
+      appState.save.gateOpened = true;
+      persist();
+      closeModal('modal-gate');
+      renderCampus();
+    });
     byId('btn-gate-close').addEventListener('click', function () {
+      stopGateSweepAnim();
       closeModal('modal-gate');
     });
+
+    const magicSlider = byId('gate-magic-slider');
+    if (magicSlider) {
+      magicSlider.addEventListener('input', function () {
+        stopGateSweepAnim();
+        Sound.playSliderTick();
+        renderGateMagicFrame(Number(magicSlider.value), false, true);
+      });
+    }
+
+    const magicSvgBox = byId('gate-modal-svg');
+    if (magicSvgBox) {
+      let draggingMagic = false;
+      const updateFromClientX = function (clientX) {
+        const rect = magicSvgBox.getBoundingClientRect();
+        if (!rect || rect.width <= 0) return;
+        const pct = ((clientX - rect.left) / rect.width) * 100;
+        stopGateSweepAnim();
+        renderGateMagicFrame(pct, false, true);
+      };
+      magicSvgBox.addEventListener('pointerdown', function (ev) {
+        if (appState.gateAnimOpen) return;
+        draggingMagic = true;
+        updateFromClientX(ev.clientX);
+      });
+      magicSvgBox.addEventListener('pointermove', function (ev) {
+        if (!draggingMagic || appState.gateAnimOpen) return;
+        updateFromClientX(ev.clientX);
+      });
+      root.addEventListener('pointerup', function () {
+        draggingMagic = false;
+      });
+    }
 
     // 声明弹窗
     byId('btn-disclaimer-close').addEventListener('click', function () {

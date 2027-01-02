@@ -77,6 +77,8 @@
       gateOpened: false,
       totalAttempts: 0,
       totalReplays: 0,
+      currentStreak: 0,
+      bestStreak: 0,
       lastPlayedLevelId: 1,
       soundEnabled: true,
       updatedAt: ''
@@ -309,6 +311,8 @@
       gateOpened: Boolean(raw.gateOpened),
       totalAttempts: readNonNegativeInt(raw.totalAttempts, 'totalAttempts', strict),
       totalReplays: readNonNegativeInt(raw.totalReplays, 'totalReplays', strict),
+      currentStreak: readNonNegativeInt(raw.currentStreak, 'currentStreak', false),
+      bestStreak: readNonNegativeInt(raw.bestStreak, 'bestStreak', false),
       lastPlayedLevelId: lastPlayedLevelId,
       soundEnabled: raw.soundEnabled === undefined ? true : Boolean(raw.soundEnabled),
       updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : ''
@@ -450,6 +454,8 @@
 
     next.highestUnlocked = Math.max(next.highestUnlocked, Math.min(MAX_LEVEL_ID, id + 1));
     next.totalAttempts += 1;
+    next.currentStreak = (next.currentStreak || 0) + 1;
+    next.bestStreak = Math.max(next.bestStreak || 0, next.currentStreak);
     next.exp += rewardExp;
     next.coins += rewardCoins;
     next.lastPlayedLevelId = id;

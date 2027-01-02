@@ -2470,11 +2470,53 @@
     };
   }
 
+  // 实时眼力原理解析（让玩家在拖动滑块与尝试过程中明明白白学美育）
+  function inspectLiveInsight(level, attempt) {
+    if (!level || !level.mechanicConfig) {
+      return '';
+    }
+    const cfg = level.mechanicConfig;
+    const att = attempt || getInitialAttempt(level);
+
+    if (level.id === 1 && level.mechanicType === 'color_tuner') {
+      const vals = att.values || {};
+      const hue = Number(vals.hue);
+      const sat = Number(vals.saturation);
+      if (hue > 52) {
+        return '❄️ 蓝青色温让人联想到冰雪，往左移向暖橙琥珀色';
+      }
+      if (hue < 16) {
+        return '🔥 偏红容易显得燥热，往右微调到温润的琥珀茶色';
+      }
+      if (sat > 76) {
+        return '⚡ 色温暖了，但高饱和荧光色太刺眼，把第2条往左收柔和';
+      }
+      if (sat < 42) {
+        return '🌫️ 饱和度太低发灰像凉白开，往右补一点琥珀暖意';
+      }
+      return '✨ 暖琥珀色温 + 适中柔和度 = 温暖高级不刺眼！';
+    }
+
+    if (level.mechanicType === 'color_tuner') {
+      const evalRes = evaluateColorTuner(level, att);
+      return evalRes.passed ? `✨ ${evalRes.feedback}` : `💡 眼力诊脉：${evalRes.feedback}`;
+    }
+
+    if (level.mechanicType === 'composition_frame') {
+      return '📐 把主角落在三分线交点上，视线顺畅且留白透气';
+    }
+    if (level.mechanicType === 'visual_choice') {
+      return '👀 眯起眼睛看第一眼印象，耐看方案通常更克制有秩序';
+    }
+    return '🛠️ 改完后可随时点「看原貌」对比改造前后的惊艳变化';
+  }
+
   ArtQuestRPG.BattleStage = {
     getInitialAttempt: getInitialAttempt,
     getPassingAttempt: getPassingAttempt,
     evaluateAttempt: evaluateAttempt,
     inspectResonance: inspectResonance,
+    inspectLiveInsight: inspectLiveInsight,
     renderSceneSvg: renderSceneSvg,
     mount: mount
   };

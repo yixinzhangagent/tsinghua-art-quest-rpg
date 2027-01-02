@@ -17,6 +17,7 @@
     <header class="rpg-topbar" role="banner">
       <div class="topbar-left">
         <span class="rank-pill" id="hud-rank-badge">小白</span>
+        <span class="streak-pill" id="hud-streak-pill" hidden>🔥 1</span>
         <div class="exp-mini" aria-label="经验进度">
           <div class="exp-mini-text" id="hud-exp-text">EXP 0</div>
           <div class="exp-mini-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -60,6 +61,7 @@
           <div class="gate-svg-frame" id="campus-gate-hero"></div>
           <div class="hero-gate-meta">
             <div class="hero-stats-strip" id="campus-stats-strip"></div>
+            <div class="skill-pillars-grid" id="campus-skill-grid" aria-label="美育四维眼力进度"></div>
             <div class="rank-roadmap-box" id="campus-rank-roadmap" aria-label="下一阶虚拟晋升路线"></div>
             <button type="button" class="primary-cta rpg-touch" id="btn-continue-battle">
               ⚔️ 首战：破冰第 1 关
@@ -208,6 +210,7 @@
         <button type="button" class="nav-btn rpg-touch" data-nav-tab="rank">
           <span class="nav-ico" aria-hidden="true">🏆</span>
           <span class="nav-label">任务排行</span>
+          <span class="nav-dot-badge" id="nav-quest-badge" hidden>0</span>
         </button>
         <button type="button" class="nav-btn rpg-touch" data-nav-tab="profile">
           <span class="nav-ico" aria-hidden="true">📜</span>
@@ -255,22 +258,28 @@
       <div class="battle-crit-fx" id="battle-crit-fx" aria-hidden="true" hidden></div>
     </section>
 
-    <!-- 弹窗 1：开场入校大门仪式弹窗 -->
+    <!-- 弹窗 1：开场入校大门「审美魔镜」惊奇仪式弹窗 -->
     <div class="modal-backdrop" id="modal-gate" role="dialog" aria-modal="true" aria-labelledby="gate-title" hidden>
       <div class="modal-card gate-modal-card">
         <button type="button" class="modal-close-x rpg-touch" id="btn-gate-close" aria-label="关闭校门弹窗" hidden>×</button>
-        <div class="gate-crest-pill">🎨 零基础直觉美育 RPG · 30秒破冰闯关</div>
-        <div class="gate-modal-svg" id="gate-modal-svg"></div>
+        <div class="gate-crest-pill">✨ 审美觉醒序章 · 一划看懂美与杂乱</div>
+        <div class="gate-modal-svg is-interactive" id="gate-modal-svg"></div>
+        <div class="gate-magic-bar">
+          <input type="range" id="gate-magic-slider" class="gate-magic-range" min="0" max="100" value="68" aria-label="拖动对比审美迷障与美院开眼效果" />
+          <div class="gate-magic-status" id="gate-magic-status">↔ 左右拖动魔镜：看“刺眼杂乱”一秒变“高级耐看”</div>
+        </div>
         <h1 class="gate-title" id="gate-title">我终于进入了清华大学！</h1>
         <p class="gate-disclaimer-badge">虚拟美育学习体验 · 非真实入学 / 学历 / 官方印章</p>
-        <div class="gate-feature-row" aria-label="核心玩法亮点">
-          <span class="gate-feature-chip">🖌️ 滑块破冰调色</span>
-          <span class="gate-feature-chip">📸 秒懂拍照构图</span>
-          <span class="gate-feature-chip">🎓 21阶晋升院长</span>
+        <div class="gate-steps-strip" aria-label="三步明明白白学审美">
+          <div class="gate-step-card"><strong>① 15秒破障</strong><span>动手调色取景</span></div>
+          <div class="gate-step-card"><strong>② 前后对比</strong><span>秒懂视觉原理</span></div>
+          <div class="gate-step-card"><strong>③ 连闯晋级</strong><span>修四维升院长</span></div>
         </div>
-        <p class="gate-teaser">从小白打怪升级 → 本科一至四 → 研 / 博 → 虚拟美术学教授暨虚拟院长</p>
         <button type="button" class="primary-cta gate-enter-btn is-shimmer rpg-touch" id="btn-gate-enter">
-          🚪 推开美院大门 · 入学开战
+          🚪 推门直接开闯第 1 关（15秒破冰）
+        </button>
+        <button type="button" class="gate-hub-link rpg-touch" id="btn-gate-hub">
+          先看看美院 20 关全局地图 →
         </button>
       </div>
     </div>

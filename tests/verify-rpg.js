@@ -378,10 +378,19 @@ function runSuite() {
     assert.notStrictEqual(closedSvg, openSvg, '开关门 SVG 输出必须不同');
     assert.ok(closedSvg.includes('虚拟清华美院'), '大门插画须含“虚拟清华美院”');
     assert.ok(openSvg.includes('虚拟清华美院'), '开门插画须含“虚拟清华美院”');
+
+    const awake0 = RPG.renderGateAwakeningSvg(0, { doorsOpen: false });
+    const awake50 = RPG.renderGateAwakeningSvg(50, { doorsOpen: false });
+    const awake100 = RPG.renderGateAwakeningSvg(100, { doorsOpen: true });
+    assertBalancedSvg(awake0, 'gate_awaken_0');
+    assertBalancedSvg(awake50, 'gate_awaken_50');
+    assertBalancedSvg(awake100, 'gate_awaken_100');
+    assert.notStrictEqual(awake0, awake50, '魔镜 0% 与 50% 输出必须不同');
+    assert.notStrictEqual(awake50, awake100, '魔镜 50% 与 100% 输出必须不同');
     FORBIDDEN_OFFICIAL_SEAL_TERMS.forEach((term) => {
-      assert.ok(!closedSvg.includes(term) && !openSvg.includes(term), `大门 SVG 不得包含伪官方词: ${term}`);
+      assert.ok(!closedSvg.includes(term) && !openSvg.includes(term) && !awake100.includes(term), `大门 SVG 不得包含伪官方词: ${term}`);
     });
-    return '双态平衡合法且含虚拟标识';
+    return '双态校门 + 三档审美魔镜对比 SVG 全部合法且含虚拟标识';
   });
 
   tracker.check('20 只审美迷障怪 idle/hit/purified 三态合法且互异', () => {
@@ -528,7 +537,14 @@ function runSuite() {
     const l3Pass = RPG.BattleStage.inspectResonance(l3, RPG.BattleStage.getPassingAttempt(l3));
     assert.strictEqual(l3Pass.mode, 'workshop');
     assert.strictEqual(l3Pass.allLocked, false, 'makeover_workshop 不得提前剧透正确答案');
-    return '4 机制结构正确，tuner 封印精准且选择/工坊零剧透';
+
+    const insightCold = RPG.BattleStage.inspectLiveInsight(l1, { values: { hue: 205, saturation: 88 } });
+    const insightVivid = RPG.BattleStage.inspectLiveInsight(l1, { values: { hue: 30, saturation: 92 } });
+    const insightSweet = RPG.BattleStage.inspectLiveInsight(l1, { values: { hue: 30, saturation: 60 } });
+    assert.ok(insightCold.length > 0 && !insightCold.includes('undefined'));
+    assert.ok(insightVivid.includes('刺眼'));
+    assert.ok(insightSweet.includes('暖琥珀'));
+    return '4 机制结构正确、实时眼力解析准确且选择/工坊零剧透';
   });
 
   tracker.check('L2 取景大热区 r="30" 与 4 个 data-spot-id', () => {
@@ -835,7 +851,33 @@ function runSuite() {
     assert.strictEqual(restored.clearedIds.length, 20);
     assert.strictEqual(restored.coins, st.coins);
     assert.strictEqual(restored.exchangedPoints, 100);
+    assert.strictEqual(restored.currentStreak, 20);
+    assert.strictEqual(restored.bestStreak, 20);
     assert.deepStrictEqual(restored.levelRecords, st.levelRecords);
+
+    const legacyObj = {
+      appId: Storage.EXPORT_APP_ID,
+      version: 1,
+      data: {
+        version: 1,
+        clearedIds: [1],
+        highestUnlocked: 2,
+        levelRecords: {},
+        dungeonRecords: {},
+        claimedQuestIds: [],
+        exp: 120,
+        coins: 15,
+        exchangedPoints: 0,
+        unlockedFrames: ['paper_classic'],
+        equippedFrame: 'paper_classic',
+        gateOpened: true,
+        totalAttempts: 1,
+        totalReplays: 0
+      }
+    };
+    const legacyRestored = Storage.importSaveJson(JSON.stringify(legacyObj));
+    assert.strictEqual(legacyRestored.currentStreak, 0, '旧存档缺省连闯字段应兼容归一为 0');
+    assert.strictEqual(legacyRestored.bestStreak, 0, '旧存档缺省最高连闯应兼容归一为 0');
 
     assertThrowsWithMatch(() => Storage.importSaveJson('{bad json'), /JSON 格式无效/, '非法 JSON 拦截');
     assertThrowsWithMatch(

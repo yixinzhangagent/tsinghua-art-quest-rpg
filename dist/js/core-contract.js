@@ -626,6 +626,107 @@
     ].join('');
   }
 
+  // 开场「一划开眼 · 审美魔镜」双态对比互动 SVG（左侧莫兰迪美院开眼态 vs 右侧刺眼杂乱迷障态）
+  function renderGateAwakeningSvg(revealPct, options) {
+    const opts = options || {};
+    const isOpen = Boolean(opts.doorsOpen);
+    const pct = Math.max(0, Math.min(100, Number.isFinite(Number(revealPct)) ? Math.round(Number(revealPct)) : 68));
+    const splitX = Math.round((pct / 100) * 640);
+    const leftDoorX = isOpen ? 228 : 272;
+    const rightDoorX = isOpen ? 366 : 322;
+
+    const awakenedInner = [
+      '<rect width="640" height="310" fill="url(#ga-sky-warm)"/>',
+      '<circle cx="520" cy="64" r="46" fill="#F8E7BF" fill-opacity="0.72"/>',
+      '<ellipse cx="144" cy="64" rx="64" ry="18" fill="#FAF8F4" fill-opacity="0.76"/>',
+      '<ellipse cx="486" cy="50" rx="62" ry="16" fill="#FAF8F4" fill-opacity="0.68"/>',
+      '<path d="M0,196 Q90,148 188,184 T380,174 Q500,152 640,186 L640,260 L0,260 Z" fill="#B5BECA" fill-opacity="0.46"/>',
+      '<circle cx="62" cy="184" r="50" fill="#7D9489"/>',
+      '<circle cx="110" cy="198" r="36" fill="#D5BF82"/>',
+      '<circle cx="578" cy="180" r="52" fill="#7D9489"/>',
+      '<circle cx="528" cy="198" r="38" fill="#DFC484"/>',
+      '<rect x="70" y="118" width="166" height="128" rx="3" fill="#9E7369" stroke="#7D584F" stroke-width="1.6"/>',
+      '<rect x="404" y="118" width="166" height="128" rx="3" fill="#9E7369" stroke="#7D584F" stroke-width="1.6"/>',
+      '<rect x="64" y="112" width="178" height="10" rx="2" fill="#E3DBD0"/>',
+      '<rect x="398" y="112" width="178" height="10" rx="2" fill="#E3DBD0"/>',
+      '<rect x="96" y="142" width="38" height="58" rx="2" fill="#F2E0BC" stroke="#7D584F" stroke-width="1.5"/>',
+      '<rect x="162" y="142" width="38" height="58" rx="2" fill="#F0DFBA" stroke="#7D584F" stroke-width="1.5"/>',
+      '<rect x="440" y="142" width="38" height="58" rx="2" fill="#F0DFBA" stroke="#7D584F" stroke-width="1.5"/>',
+      '<rect x="506" y="142" width="38" height="58" rx="2" fill="#F2E0BC" stroke="#7D584F" stroke-width="1.5"/>',
+      '<rect x="206" y="64" width="228" height="182" rx="4" fill="#EFEAE1" stroke="#BEB4A5" stroke-width="2"/>',
+      '<rect x="192" y="50" width="256" height="17" rx="3" fill="#6F5D7D"/>',
+      '<rect x="204" y="67" width="232" height="6" fill="#B89B6E"/>',
+      '<rect x="228" y="80" width="184" height="32" rx="6" fill="#50425C" stroke="#C5A675" stroke-width="1.8"/>',
+      '<text x="320" y="101" text-anchor="middle" font-size="13.5" font-weight="700" letter-spacing="1.5" fill="#F9F3E7">虚拟清华美院 · 艺堂</text>',
+      '<rect x="218" y="118" width="16" height="128" fill="#FAF8F4" stroke="#CFC6B8" stroke-width="1.4"/>',
+      '<rect x="248" y="118" width="14" height="128" fill="#FAF8F4" stroke="#CFC6B8" stroke-width="1.4"/>',
+      '<rect x="378" y="118" width="14" height="128" fill="#FAF8F4" stroke="#CFC6B8" stroke-width="1.4"/>',
+      '<rect x="406" y="118" width="16" height="128" fill="#FAF8F4" stroke="#CFC6B8" stroke-width="1.4"/>',
+      '<rect x="268" y="128" width="104" height="118" rx="4" fill="#5D4D58"/>',
+      isOpen
+        ? '<rect x="272" y="132" width="96" height="114" rx="2" fill="#F5DFB6"/><rect x="292" y="150" width="56" height="40" rx="2" fill="#FAF6EE" stroke="#9C8B7A" stroke-width="1.2"/><circle cx="312" cy="168" r="9" fill="#B27D70"/><polygon points="274,134 366,134 436,292 204,292" fill="url(#ga-beam)"/>'
+        : '<rect x="272" y="132" width="96" height="114" rx="2" fill="#765D62"/><rect x="317.5" y="134" width="5" height="112" fill="#F4D79A" fill-opacity="0.55"/>',
+      `<rect x="${leftDoorX}" y="134" width="46" height="112" rx="2" fill="#8C5B53" stroke="#5A3933" stroke-width="1.4"/>`,
+      `<rect x="${rightDoorX}" y="134" width="46" height="112" rx="2" fill="#8C5B53" stroke="#5A3933" stroke-width="1.4"/>`,
+      `<circle cx="${leftDoorX + 36}" cy="192" r="3.6" fill="#E3C88E"/>`,
+      `<circle cx="${rightDoorX + 10}" cy="192" r="3.6" fill="#E3C88E"/>`,
+      '<rect x="186" y="246" width="268" height="12" rx="2" fill="#DFD7CA"/>',
+      '<rect x="164" y="258" width="312" height="13" rx="2" fill="#D4CBC0"/>',
+      '<rect x="138" y="271" width="364" height="15" rx="2" fill="#C9BFB2"/>',
+      '<rect x="0" y="286" width="640" height="24" fill="#BFB5A8"/>',
+      '<circle cx="144" cy="240" r="15" fill="#B495B8"/>',
+      '<circle cx="496" cy="240" r="15" fill="#B495B8"/>',
+      '<ellipse cx="192" cy="168" rx="4.5" ry="2.2" transform="rotate(-24 192 168)" fill="#DFC484" fill-opacity="0.9"/>',
+      '<ellipse cx="452" cy="154" rx="4.5" ry="2.2" transform="rotate(28 452 154)" fill="#DFC484" fill-opacity="0.9"/>',
+      // 淡金色黄金三分辅助线
+      '<g stroke="#E7C882" stroke-opacity="0.46" stroke-width="1.2" stroke-dasharray="5 5">',
+      '<line x1="213" y1="0" x2="213" y2="310"/>',
+      '<line x1="427" y1="0" x2="427" y2="310"/>',
+      '<line x1="0" y1="103" x2="640" y2="103"/>',
+      '<line x1="0" y1="207" x2="640" y2="207"/>',
+      '</g>',
+      '<rect x="14" y="14" width="152" height="24" rx="12" fill="rgba(78,102,95,0.9)"/>',
+      '<text x="90" y="30" text-anchor="middle" font-size="11" font-weight="700" fill="#FAF8F4">✨ 开眼态：雅致·和谐</text>'
+    ].join('');
+
+    const foggyLayer = [
+      '<rect width="640" height="310" fill="url(#ga-sky-cold)"/>',
+      '<rect x="0" y="256" width="640" height="54" fill="#9AA5B0"/>',
+      // 刺眼杂乱红黄海报与错位建筑色块（代表未唤醒的视觉迷障）
+      '<rect x="52" y="108" width="178" height="148" fill="#4A7FC1" transform="rotate(-3 141 182)"/>',
+      '<rect x="210" y="76" width="222" height="184" fill="#7D8996" stroke="#363D45" stroke-width="3"/>',
+      '<rect x="412" y="112" width="184" height="144" fill="#D9453B" transform="rotate(4 504 184)"/>',
+      '<rect x="224" y="88" width="194" height="44" rx="4" fill="#FFEB3B" stroke="#E53935" stroke-width="4" transform="rotate(-3 321 110)"/>',
+      '<text x="321" y="116" text-anchor="middle" font-size="17" font-weight="900" fill="#D32F2F" transform="rotate(-3 321 110)">火爆大促!! 全场五折</text>',
+      '<rect x="92" y="152" width="106" height="52" fill="#00E676" stroke="#FF1744" stroke-width="3" transform="rotate(7 145 178)"/>',
+      '<circle cx="486" cy="176" r="34" fill="#FFEA00" stroke="#2962FF" stroke-width="4"/>',
+      '<rect x="262" y="160" width="118" height="96" fill="#3B424C"/>',
+      '<rect x="234" y="218" width="182" height="28" fill="#FF1744" transform="rotate(5 325 232)"/>',
+      '<text x="325" y="237" text-anchor="middle" font-size="13" font-weight="900" fill="#FFF176" transform="rotate(5 325 232)">买一送十 限时抢购</text>',
+      '<polygon points="150,70 162,92 186,96 168,112 172,136 150,124 128,136 132,112 114,96 138,92" fill="#FF9100" stroke="#D50000" stroke-width="2"/>',
+      '<rect x="468" y="14" width="158" height="24" rx="12" fill="rgba(163,62,56,0.9)"/>',
+      '<text x="547" y="30" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF8F0">❌ 迷障态：刺眼·杂乱</text>'
+    ].join('');
+
+    const handleX = Math.max(22, Math.min(618, splitX));
+    return [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 310" role="img" aria-label="审美魔镜开场对比：左侧莫兰迪虚拟清华美院，右侧杂乱刺眼迷障">',
+      '<defs>',
+      '<linearGradient id="ga-sky-warm" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#C4D2E1"/><stop offset="55%" stop-color="#E4DFE4"/><stop offset="100%" stop-color="#F4EAD9"/></linearGradient>',
+      '<linearGradient id="ga-sky-cold" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#6A7C91"/><stop offset="100%" stop-color="#B0BBC6"/></linearGradient>',
+      '<linearGradient id="ga-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#F7DFAC" stop-opacity="0.58"/><stop offset="100%" stop-color="#F7DFAC" stop-opacity="0.02"/></linearGradient>',
+      `<clipPath id="ga-clip-left"><rect x="0" y="0" width="${splitX}" height="310"/></clipPath>`,
+      '</defs>',
+      foggyLayer,
+      `<g clip-path="url(#ga-clip-left)">${awakenedInner}</g>`,
+      `<line x1="${splitX}" y1="0" x2="${splitX}" y2="310" stroke="#F6E2B3" stroke-width="3.5"/>`,
+      `<line x1="${splitX}" y1="0" x2="${splitX}" y2="310" stroke="#53455F" stroke-opacity="0.45" stroke-width="1"/>`,
+      `<circle cx="${handleX}" cy="155" r="18" fill="#53455F" stroke="#F3D696" stroke-width="2.6"/>`,
+      `<text x="${handleX}" y="160" text-anchor="middle" font-size="14" font-weight="800" fill="#FAF6EE">↔</text>`,
+      '</svg>'
+    ].join('');
+  }
+
   ArtQuestRPG.DISCLAIMER_TEXT = DISCLAIMER_TEXT;
   ArtQuestRPG.CERT_DISCLAIMER_TEXT = CERT_DISCLAIMER_TEXT;
   ArtQuestRPG.MORANDI = MORANDI;
@@ -647,6 +748,7 @@
   ArtQuestRPG.buildCertificateCode = buildCertificateCode;
   ArtQuestRPG.buildLevelCertificate = buildLevelCertificate;
   ArtQuestRPG.renderAcademyGateSvg = renderAcademyGateSvg;
+  ArtQuestRPG.renderGateAwakeningSvg = renderGateAwakeningSvg;
   ArtQuestRPG.renderMonsterSvg = renderMonsterSvg;
   ArtQuestRPG.renderBadgeSvg = renderBadgeSvg;
 })(typeof globalThis !== 'undefined' ? globalThis : window);
