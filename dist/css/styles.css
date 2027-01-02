@@ -2873,10 +2873,561 @@ textarea {
   text-overflow: ellipsis;
 }
 
+/* ===================== v2 200关十卷 · 分享 · 数据看板 · 运营补给 ===================== */
+
+/* 顶栏紧凑适配 390×844（零换行零横向溢出） */
+.rpg-topbar {
+  padding: 5px 8px;
+  gap: 4px;
+}
+
+.topbar-left,
+.topbar-right {
+  gap: 4px;
+}
+
+.rank-pill {
+  max-width: 72px;
+  padding: 3px 7px;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.streak-pill {
+  padding: 2px 5px;
+  font-size: 10px;
+}
+
+.exp-mini {
+  width: 52px;
+  min-width: 38px;
+}
+
+.exp-mini-text {
+  font-size: 10px;
+}
+
+.coin-pill {
+  padding: 3px 6px;
+  font-size: 11px;
+}
+
+.topbar-chip-btn {
+  flex-shrink: 0;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--purple-deep);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+.topbar-chip-btn:active {
+  transform: scale(0.96);
+}
+
+#btn-sound-toggle {
+  min-height: 36px;
+  min-width: 34px;
+  padding: 0 5px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+
+#btn-open-disclaimer {
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 6px;
+  font-size: 11px;
+  border-radius: 10px;
+}
+
+/* 好友挑战横幅 */
+.challenge-banner {
+  margin: 8px 12px 0;
+  padding: 9px 11px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #FBF1DF 0%, #EFE8F3 100%);
+  border: 1.5px solid #D3AF74;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.challenge-banner-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--purple-deep);
+  line-height: 1.35;
+}
+
+.challenge-banner-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.challenge-banner-actions .soft-btn {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+}
+
+.challenge-banner-actions .ghost-mini-btn {
+  min-height: 34px;
+  min-width: 32px;
+  padding: 0 6px;
+  font-size: 16px;
+}
+
+/* 十卷章节横滑胶囊 */
+.chapter-tabs-wrap {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+.chapter-tabs {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 2px 6px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.chapter-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.chapter-pill {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  min-width: 82px;
+  min-height: 44px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.chapter-pill:active {
+  transform: scale(0.96);
+}
+
+.chapter-pill-top {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.chapter-pill-sub {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-light);
+  white-space: nowrap;
+}
+
+.chapter-pill.is-active {
+  background: var(--purple-soft);
+  border-color: var(--purple);
+  color: var(--purple-deep);
+  box-shadow: var(--shadow-sm);
+}
+
+.chapter-pill.is-active .chapter-pill-sub {
+  color: var(--purple-deep);
+}
+
+.chapter-pill.is-full {
+  border-color: #9BB8AE;
+  background: var(--sage-soft);
+}
+
+.chapter-pill.is-full.is-active {
+  border-color: var(--sage-deep);
+  color: var(--sage-deep);
+}
+
+/* 运营补给卡片（LiveOps） */
+.liveops-card {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background:
+    radial-gradient(circle at 96% 4%, rgba(182, 155, 116, 0.14), transparent 46%),
+    var(--surface);
+}
+
+.liveops-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.liveops-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.liveops-veteran-box {
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #FBF0D6 0%, #F4E6DF 100%);
+  border: 1.5px solid #D6AE68;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.liveops-veteran-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.liveops-veteran-title {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #7D5224;
+}
+
+.liveops-veteran-desc {
+  font-size: 11px;
+  color: var(--ink-muted);
+  line-height: 1.3;
+}
+
+.liveops-checkin-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-tint);
+  border: 1px solid var(--border);
+}
+
+.liveops-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.checkin-days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.checkin-day-pill {
+  padding: 4px 2px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  border: 1px solid var(--border);
+  text-align: center;
+  font-size: 9.5px;
+  line-height: 1.25;
+  color: var(--ink-muted);
+}
+
+.checkin-day-pill strong {
+  display: block;
+  font-size: 10.5px;
+  color: var(--gold-deep);
+}
+
+.checkin-day-pill.is-claimed {
+  background: var(--sage-soft);
+  border-color: #9BB8AE;
+  color: var(--sage-deep);
+}
+
+.checkin-day-pill.is-today {
+  border-color: var(--purple);
+  background: var(--purple-soft);
+  color: var(--purple-deep);
+  font-weight: 800;
+}
+
+.liveops-daily-row {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #F0EEF6 0%, #EAF2EF 100%);
+  border: 1px solid #CFD5D8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.liveops-daily-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.liveops-daily-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--purple-deep);
+}
+
+.liveops-daily-sub {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.liveops-compact-btn {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  border-radius: 10px;
+}
+
+.liveops-milestone-box {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--surface-tint);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.milestone-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: #E4DDD2;
+  overflow: hidden;
+}
+
+.milestone-track-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--sage) 0%, var(--gold) 55%, var(--purple) 100%);
+  transition: width 0.35s ease;
+}
+
+.milestone-claim-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.milestone-chip {
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  background: #FFFFFF;
+  color: var(--ink-muted);
+}
+
+.milestone-chip.is-claimed {
+  background: var(--sage-soft);
+  border-color: #9BB8AE;
+  color: var(--sage-deep);
+}
+
+.milestone-chip.is-claimable {
+  border-color: #D2A356;
+  background: var(--gold-soft);
+  color: #7D5224;
+  cursor: pointer;
+}
+
+/* 证书墙筛选胶囊 */
+.cert-wall-filter {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  margin-bottom: 6px;
+  scrollbar-width: none;
+}
+
+.cert-wall-filter::-webkit-scrollbar {
+  display: none;
+}
+
+.cert-filter-pill {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-tint);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cert-filter-pill.is-active {
+  background: var(--purple-deep);
+  border-color: var(--purple-deep);
+  color: #FAF8F4;
+}
+
+/* 证书弹窗 3 按钮布局（含考考好友） */
+.cert-btn-row.has-share {
+  grid-template-columns: 0.9fr 0.9fr 1.35fr;
+  gap: 6px;
+}
+
+.cert-btn-row.has-share .soft-btn,
+.cert-btn-row.has-share .primary-cta {
+  padding: 8px 6px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* 分享海报弹窗 */
+.share-modal-card {
+  padding: 15px;
+}
+
+.share-reward-hint {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  text-align: center;
+  background: var(--gold-soft);
+  border: 1px solid #DECAA3;
+  color: var(--gold-deep);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.share-poster-frame {
+  border-radius: 14px;
+  border: 1.5px solid #D3C5B2;
+  background: var(--surface-tint);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+}
+
+.share-poster-img {
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  border-radius: 10px;
+  display: block;
+  box-shadow: var(--shadow-sm);
+}
+
+.share-fallback-card {
+  width: 100%;
+  padding: 20px 14px;
+  border-radius: 12px;
+  border: 2px solid var(--purple);
+  background: linear-gradient(180deg, #FAF8F4 0%, #F1ECE4 100%);
+  text-align: center;
+}
+
+.share-fallback-rank {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--purple-deep);
+}
+
+.share-fallback-score {
+  margin: 6px 0;
+  font-size: 26px;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.share-fallback-note {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.share-copy-preview {
+  margin: 10px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-tint);
+  border: 1px dashed var(--border-strong);
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.share-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+/* 匿名数据看板弹窗 */
+.analytics-modal-card {
+  max-width: 448px;
+  padding: 15px;
+}
+
+.analytics-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.analytics-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 @media (max-width: 360px) {
-  .exp-mini { width: 58px; }
+  .exp-mini { display: none; }
+  .rank-pill { max-width: 64px; }
   .phase-pill { font-size: 11.5px; }
   .boss-card { padding: 9px; }
   .boss-card-btn { min-width: 66px; font-size: 12px; }
   .classmate-row { grid-template-columns: 1fr; }
+  .cert-btn-row.has-share { grid-template-columns: repeat(2, 1fr); }
+  .cert-btn-row.has-share .primary-cta { grid-column: 1 / -1; }
 }

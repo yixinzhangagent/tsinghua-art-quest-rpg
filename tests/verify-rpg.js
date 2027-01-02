@@ -13,9 +13,19 @@ const LOAD_ORDER = [
   'sound-fx.js',
   'levels-1-10.js',
   'levels-11-20.js',
+  'levels-21-80.js',
+  'levels-81-140.js',
+  'levels-141-200.js',
   'battle-stage.js',
   'storage.js',
-  'atlas-dungeons-rank.js'
+  'atlas-dungeons-rank.js',
+  'telemetry-ops.js'
+];
+
+const ALLOWED_URL_PREFIXES = [
+  'http://www.w3.org/2000/svg',
+  'https://abacus.jasoncameron.dev',
+  'https://yixinzhangagent.github.io'
 ];
 
 const FORBIDDEN_STORAGE_KEYS = [
@@ -186,8 +196,10 @@ function createSandbox(options) {
     isFinite,
     localStorage: mockStorage,
     AudioContext: audioMock.MockAudioContext,
+    URLSearchParams,
     setTimeout,
-    clearTimeout
+    clearTimeout,
+    location: opts.location || { protocol: 'file:', search: '', href: 'file:///index.html' }
   };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;
@@ -298,12 +310,18 @@ function runSuite() {
   });
   const RPG = env.ArtQuestRPG;
 
-  console.log('\n=== 1. 20 关 Schema 与手机端精简字数机械断言 ===');
-  tracker.check('加载顺序与 20 关基础结构', () => {
+  console.log('\n=== 1. 200 关 Schema、十卷四十期与手机端精简字数机械断言 ===');
+  tracker.check('加载顺序与 200 关基础结构', () => {
     const levels = RPG.getAllLevels();
-    assert.strictEqual(levels.length, 20, '关卡总数须为 20');
+    assert.strictEqual(levels.length, 200, '关卡总数须为 200');
+    assert.strictEqual(RPG.CHAPTERS.length, 10, '章节总数须为 10');
+    assert.strictEqual(RPG.PHASES.length, 40, '期数总数须为 40');
+    assert.strictEqual(RPG.RANK_LADDER.length, 21, '核心等级阶梯须为 21 (0..20)');
+    assert.strictEqual(RPG.MASTER_RANK_LADDER.length, 180, '大师等级阶梯须为 180 (21..200)');
+    assert.strictEqual(RPG.CERTIFICATE_FRAMES.length, 5, '证书画框须为 5 款');
+
     const seenIds = new Set();
-    const phaseCounts = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    const phaseCounts = {};
     const dims = new Set();
 
     for (let i = 0; i < levels.length; i += 1) {
@@ -312,15 +330,17 @@ function runSuite() {
       assert.ok(!seenIds.has(lvl.id), `重复关卡 ID: ${lvl.id}`);
       seenIds.add(lvl.id);
       assert.strictEqual(RPG.validateLevelSchema(lvl), true, `关卡 ${lvl.id} Schema 校验失败`);
-      phaseCounts[lvl.phase] += 1;
+      phaseCounts[lvl.phase] = (phaseCounts[lvl.phase] || 0) + 1;
       dims.add(lvl.dimension);
     }
 
-    assert.deepStrictEqual(phaseCounts, { 1: 5, 2: 5, 3: 5, 4: 5 }, '四期须每期恰好 5 关');
+    for (let p = 1; p <= 40; p += 1) {
+      assert.strictEqual(phaseCounts[p], 5, `第 ${p} 期须恰好 5 关，实际 ${phaseCounts[p]}`);
+    }
     ['color', 'composition', 'expression', 'daily'].forEach((dim) => {
       assert.ok(dims.has(dim), `缺少维度: ${dim}`);
     });
-    return '20 关 / 4 期×5 关 / 4 大维度全覆盖';
+    return '200 关 / 10 章 / 40 期×5 关 / 4 大维度 / 5 画框全覆盖';
   });
 
   tracker.check('L1 极简交互：仅 2 条滑块且无一键通关预设', () => {
@@ -349,7 +369,7 @@ function runSuite() {
     return `taskPrompt=${l2.taskPrompt.trim().length}字, 4个落点均≤6字`;
   });
 
-  tracker.check('全部 20 关 bossName/bossTaunt/summary 手机字数上限', () => {
+  tracker.check('全部 200 关 bossName/bossTaunt/summary 手机字数上限', () => {
     const levels = RPG.getAllLevels();
     let maxBossName = 0;
     let maxTaunt = 0;
@@ -393,9 +413,10 @@ function runSuite() {
     return '双态校门 + 三档审美魔镜对比 SVG 全部合法且含虚拟标识';
   });
 
-  tracker.check('20 只审美迷障怪 idle/hit/purified 三态合法且互异', () => {
-    const idleSet = new Set();
-    for (let id = 1; id <= 20; id += 1) {
+  tracker.check('200 只审美迷障怪 idle/hit/purified 三态合法且核心互异', () => {
+    const idleCoreSet = new Set();
+    const idleMasterSet = new Set();
+    for (let id = 1; id <= 200; id += 1) {
       const idle = RPG.renderMonsterSvg(id, 'idle', 48);
       const hit = RPG.renderMonsterSvg(id, 'hit', 48);
       const purified = RPG.renderMonsterSvg(id, 'purified', 48);
@@ -406,10 +427,15 @@ function runSuite() {
       assert.notStrictEqual(idle, hit, `L${id} idle 与 hit 状态相同`);
       assert.notStrictEqual(hit, purified, `L${id} hit 与 purified 状态相同`);
       assert.notStrictEqual(idle, purified, `L${id} idle 与 purified 状态相同`);
-      idleSet.add(idle);
+      if (id <= 20) {
+        idleCoreSet.add(idle);
+      } else {
+        idleMasterSet.add(idle);
+      }
     }
-    assert.strictEqual(idleSet.size, 20, '20 只怪兽 idle SVG 须各不相同');
-    return '20×3=60 枚怪兽 SVG 全部合法且状态互异';
+    assert.strictEqual(idleCoreSet.size, 20, '核心 20 只怪兽 idle SVG 须各不相同');
+    assert.strictEqual(idleMasterSet.size, 180, '大师 180 只怪兽 idle SVG 须各不相同');
+    return '200×3=600 枚怪兽 SVG 全部合法且 20+180 全互异';
   });
 
   tracker.check('21 阶虚拟等级阶梯与关键里程碑文案', () => {
@@ -428,18 +454,20 @@ function runSuite() {
     return '21 阶齐全，L2/L19/L20 文案精确匹配';
   });
 
-  tracker.check('20 张唯一虚拟证书与 20 枚唯一 SVG 徽章', () => {
+  tracker.check('200 张唯一虚拟证书与 200 枚唯一 SVG 徽章', () => {
     const codes = new Set();
-    const titles = new Set();
     const badges = new Set();
+    const coreTitles = new Set();
     const levels = RPG.getAllLevels();
     for (let i = 0; i < levels.length; i += 1) {
       const lvl = levels[i];
       const cert = RPG.buildLevelCertificate(lvl, { stars: 3, lastClearedAt: '2027-01-01T00:00:00.000Z' }, 'paper_classic');
       assert.ok(!codes.has(cert.certificateCode), `证书编号重复: ${cert.certificateCode}`);
-      assert.ok(!titles.has(cert.virtualRankTitle), `虚拟头衔重复: ${cert.virtualRankTitle}`);
       codes.add(cert.certificateCode);
-      titles.add(cert.virtualRankTitle);
+      if (lvl.id <= 20) {
+        assert.ok(!coreTitles.has(cert.virtualRankTitle), `核心虚拟头衔重复: ${cert.virtualRankTitle}`);
+        coreTitles.add(cert.virtualRankTitle);
+      }
       assert.ok(cert.disclaimer.includes('虚拟'), `L${lvl.id} 证书缺少虚拟声明`);
       assert.ok(cert.disclaimer.includes('不代表真实'), `L${lvl.id} 证书缺少非真实学历声明`);
       FORBIDDEN_OFFICIAL_SEAL_TERMS.forEach((term) => {
@@ -451,14 +479,14 @@ function runSuite() {
       assert.ok(!badges.has(badgeSvg), `L${lvl.id} 徽章 SVG 重复`);
       badges.add(badgeSvg);
     }
-    assert.strictEqual(codes.size, 20);
-    assert.strictEqual(titles.size, 20);
-    assert.strictEqual(badges.size, 20);
-    return '20 编号 / 20 头衔 / 20 徽章全唯一且含非真实声明';
+    assert.strictEqual(codes.size, 200);
+    assert.strictEqual(coreTitles.size, 20);
+    assert.strictEqual(badges.size, 200);
+    return '200 编号 / 20 核心头衔 / 200 徽章全唯一且含非真实声明';
   });
 
-  console.log('\n=== 3. 20 关打怪可解性与动态画布变化 ===');
-  tracker.check('全部 20 关：初始必败、通关必过、SVG 合法且确实变化', () => {
+  console.log('\n=== 3. 200 关打怪可解性与动态画布变化 ===');
+  tracker.check('全部 200 关：samplePass 必过、sampleFail/初始必败、SVG 合法且确实变化', () => {
     const levels = RPG.getAllLevels();
     for (let i = 0; i < levels.length; i += 1) {
       const lvl = levels[i];
@@ -469,13 +497,20 @@ function runSuite() {
       assert.strictEqual(initEval.passed, false, `L${lvl.id} 初始尝试应当必败`);
       assert.strictEqual(passEval.passed, true, `L${lvl.id} 通关尝试应当必过 (${passEval.feedback})`);
 
+      if (lvl.mechanicType === 'color_tuner') {
+        const sp = RPG.BattleStage.evaluateAttempt(lvl, { values: lvl.mechanicConfig.samplePassValues });
+        const sf = RPG.BattleStage.evaluateAttempt(lvl, { values: lvl.mechanicConfig.sampleFailValues });
+        assert.strictEqual(sp.passed, true, `L${lvl.id} samplePassValues 必须通过`);
+        assert.strictEqual(sf.passed, false, `L${lvl.id} sampleFailValues 必须失败`);
+      }
+
       const initSvg = RPG.BattleStage.renderSceneSvg(lvl, initAtt, { showHints: false });
       const passSvg = RPG.BattleStage.renderSceneSvg(lvl, passAtt, { showHints: false });
       assertBalancedSvg(initSvg, `L${lvl.id}_init_scene`);
       assertBalancedSvg(passSvg, `L${lvl.id}_pass_scene`);
       assert.notStrictEqual(initSvg, passSvg, `L${lvl.id} 初始与通关画布未发生变化`);
     }
-    return '20/20 初始必败、通关必过、画布双态合法且变化';
+    return '200/200 初始必败、通关必过、samplePass/Fail 全过、画布双态合法且变化';
   });
 
   tracker.check('L1 色温冷暖与高饱和刺眼提示响应', () => {
@@ -834,7 +869,7 @@ function runSuite() {
     st.exp = 500;
     assertThrowsWithMatch(
       () => Storage.exchangePostGradCoins(st),
-      /尚未完成全部 20 关毕业/,
+      /尚未完成核心 20 关毕业/,
       '毕业前兑币必须拦截'
     );
 
@@ -898,8 +933,102 @@ function runSuite() {
     return '毕业前拦截/毕业后+10币/导入导出往返与异常拦截全过';
   });
 
+  tracker.check('旧版 20 关存档严格兼容、自动解锁第 21 关与 6 个运营字段默认值', () => {
+    const Storage = RPG.Storage;
+    const legacyCleared = Array.from({ length: 20 }, (_, i) => i + 1);
+    const legacyPayload = {
+      appId: Storage.EXPORT_APP_ID,
+      version: 1,
+      data: {
+        version: 1,
+        clearedIds: legacyCleared,
+        highestUnlocked: 20,
+        levelRecords: {},
+        dungeonRecords: {},
+        claimedQuestIds: [],
+        exp: 2400,
+        coins: 300,
+        exchangedPoints: 0,
+        unlockedFrames: ['paper_classic'],
+        equippedFrame: 'paper_classic',
+        gateOpened: true,
+        totalAttempts: 20,
+        totalReplays: 0
+      }
+    };
+    const upgraded = Storage.importSaveJson(JSON.stringify(legacyPayload));
+    assert.strictEqual(upgraded.highestUnlocked, 21, '旧版 20 关通关存档须自动解锁第 21 关');
+    assert.strictEqual(Array.isArray(upgraded.checkInDates) && upgraded.checkInDates.length, 0);
+    assert.strictEqual(Array.isArray(upgraded.dailyChallengeClears) && upgraded.dailyChallengeClears.length, 0);
+    assert.strictEqual(upgraded.shareCount, 0);
+    assert.strictEqual(upgraded.firstShareRewarded, false);
+    assert.strictEqual(upgraded.veteranGiftClaimed, false);
+    assert.strictEqual(Array.isArray(upgraded.claimedMilestoneIds) && upgraded.claimedMilestoneIds.length, 0);
+
+    const exchanged = Storage.exchangePostGradCoins(upgraded);
+    assert.strictEqual(exchanged.coins, 310);
+    assert.strictEqual(exchanged.exchangedPoints, 100);
+    return 'strict 导入自动解锁 L21 / 6 运营字段默认齐全 / 兑币可用';
+  });
+
+  console.log('\n=== 5.5 遥测、分享与运营补给烟雾测试 ===');
+  tracker.check('Telemetry ring buffer / Share 解析 / LiveOps 全链路', () => {
+    const { Telemetry, Share, LiveOps, Storage } = RPG;
+    const sess = Telemetry.initSession({ app: 'verify-test', skipCloud: true });
+    assert.ok(sess.deviceId && sess.deviceId.startsWith('dev_'));
+    for (let i = 0; i < 95; i += 1) {
+      Telemetry.track('smoke_evt', { idx: i });
+    }
+    const snap = Telemetry.getSnapshot();
+    assert.strictEqual(snap.recentEvents.length, Telemetry.MAX_EVENT_BUFFER, 'ring buffer 须限制最大 80 条');
+    assert.ok(snap.local.sessionCount >= 1);
+
+    const parsed = Share.parseIncomingUrl('?challenge=42&from=share');
+    assert.strictEqual(parsed.challengeLevelId, 42);
+    assert.strictEqual(parsed.from, 'share');
+    const badParsed = Share.parseIncomingUrl('?challenge=999');
+    assert.strictEqual(badParsed.challengeLevelId, null);
+
+    let st = Storage.createEmptyState();
+    const ci = LiveOps.getCheckInInfo(st, '2027-01-02');
+    assert.strictEqual(ci.checkedInToday, false);
+    st = Storage.claimDailyCheckIn(st, ci.todayKey, ci.nextReward.coins, ci.nextReward.exp);
+    const ciAfter = LiveOps.getCheckInInfo(st, '2027-01-02');
+    assert.strictEqual(ciAfter.checkedInToday, true);
+
+    const dc = LiveOps.getDailyChallenge(st, '2027-01-02');
+    assert.ok(dc.levelId >= 1 && dc.levelId <= st.highestUnlocked);
+    st = Storage.recordDailyChallengeClear(st, dc.todayKey, dc.rewardCoins, dc.rewardExp);
+    assert.strictEqual(LiveOps.getDailyChallenge(st, '2027-01-02').clearedToday, true);
+
+    for (let id = 1; id <= 20; id += 1) {
+      st = Storage.recordLevelClear(st, id, 0, 0, false);
+    }
+    const vet = LiveOps.getVeteranGiftInfo(st);
+    assert.strictEqual(vet.eligible, true);
+    assert.strictEqual(vet.claimed, false);
+    st = Storage.claimVeteranGift(st, vet.rewardCoins, vet.rewardExp);
+    assert.strictEqual(LiveOps.getVeteranGiftInfo(st).claimed, true);
+
+    const milestones = LiveOps.evaluateMilestones(st);
+    assert.strictEqual(milestones.length, 10);
+    assert.strictEqual(milestones[0].claimable, true);
+    st = Storage.claimMilestoneReward(st, milestones[0].id, milestones[0].requiredCleared, milestones[0].rewardCoins, milestones[0].rewardExp);
+    assert.strictEqual(LiveOps.evaluateMilestones(st)[0].claimed, true);
+
+    const panelHtml = Telemetry.renderAnalyticsPanelHtml(snap, null);
+    assert.ok(panelHtml.includes('转化漏斗'));
+    return 'ring buffer=80 / Share 解析 / 签到 / 挑战 / 老玩家礼盒 / 10 里程碑全过';
+  });
+
+  tracker.check('Telemetry.fetchCloudCounts 离线降级', () => {
+    const cloudPromise = RPG.Telemetry.fetchCloudCounts();
+    assert.strictEqual(typeof cloudPromise.then, 'function');
+    return '离线 file:// 返回 Promise 正常降级';
+  });
+
   console.log('\n=== 6. 静态卫生检查 ===');
-  tracker.check('扫描 js/*.js 及可选 css/styles.css、index.html', () => {
+  tracker.check('扫描 js/*.js 及 css/styles.css、index.html', () => {
     const jsFiles = fs.readdirSync(JS_DIR)
       .filter((f) => f.endsWith('.js'))
       .sort()
@@ -910,12 +1039,9 @@ function runSuite() {
       path.join(ROOT_DIR, 'index.html')
     ];
     const targetFiles = jsFiles.slice();
-    const skippedOptional = [];
     for (let i = 0; i < optionalFiles.length; i += 1) {
       if (fs.existsSync(optionalFiles[i])) {
         targetFiles.push(optionalFiles[i]);
-      } else {
-        skippedOptional.push(path.relative(ROOT_DIR, optionalFiles[i]));
       }
     }
 
@@ -934,14 +1060,20 @@ function runSuite() {
       }
 
       const urlMatches = cleaned.match(/https?:\/\/[^\s"'<>)]+/g) || [];
-      const badUrls = urlMatches.filter((u) => !u.startsWith('http://www.w3.org/2000/svg'));
+      const badUrls = urlMatches.filter((u) => !ALLOWED_URL_PREFIXES.some((prefix) => u.startsWith(prefix)));
       if (badUrls.length > 0) {
-        issues.push(`${rel}: 存在外部 URL: ${badUrls.join(', ')}`);
+        issues.push(`${rel}: 存在未允许的外部 URL: ${badUrls.join(', ')}`);
       }
 
       if (/type\s*=\s*["']module["']/.test(cleaned)) {
         issues.push(`${rel}: 存在 type="module"`);
       }
+
+      FORBIDDEN_OFFICIAL_SEAL_TERMS.forEach((term) => {
+        if (cleaned.includes(term)) {
+          issues.push(`${rel}: 存在禁用官方印章/学位词: ${term}`);
+        }
+      });
 
       if (ext === '.js') {
         if (/catch\s*(?:\([^)]*\))?\s*\{\s*\}/.test(cleaned)) {
@@ -954,8 +1086,7 @@ function runSuite() {
     }
 
     assert.strictEqual(issues.length, 0, issues.join(' | '));
-    const scannedNames = targetFiles.map((f) => path.relative(ROOT_DIR, f));
-    return `已扫描 ${scannedNames.length} 个文件零问题${skippedOptional.length > 0 ? `（尚未生成: ${skippedOptional.join(', ')}）` : ''}`;
+    return `已扫描 ${targetFiles.length} 个文件零卫生问题`;
   });
 
   tracker.check('GitHub Pages 就绪与 dist/ 静态产物字节一致', () => {
@@ -989,6 +1120,14 @@ function runSuite() {
   if (tracker.failed.length > 0) {
     process.exitCode = 1;
   }
+  return env.ArtQuestRPG.Telemetry.fetchCloudCounts().then((cloud) => {
+    assert.strictEqual(cloud.ok, false);
+    assert.strictEqual(cloud.source, 'offline');
+    console.log('  [PASS] Telemetry.fetchCloudCounts 离线 Promise 决议 — source=offline, ok=false');
+  }).catch((err) => {
+    console.error(`  [FAIL] Telemetry.fetchCloudCounts 离线 Promise 决议 — ${err.message || err}`);
+    process.exitCode = 1;
+  });
 }
 
 runSuite();

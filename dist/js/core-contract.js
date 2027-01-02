@@ -37,12 +37,78 @@
     brickSoft: '#F5E8E8'
   });
 
-  const PHASES = Object.freeze([
-    Object.freeze({ id: 1, shortName: '第一期', name: '感知启蒙', rangeLabel: '1～5关', color: '#756482' }),
-    Object.freeze({ id: 2, shortName: '第二期', name: '法则进阶', rangeLabel: '6～10关', color: '#6D857E' }),
-    Object.freeze({ id: 3, shortName: '第三期', name: '意境表达', rangeLabel: '11～15关', color: '#B27D70' }),
-    Object.freeze({ id: 4, shortName: '第四期', name: '融通策展', rangeLabel: '16～20关', color: '#697D91' })
+  const MIN_LEVEL_ID = 1;
+  const MAX_LEVEL_ID = 200;
+  const MAX_PHASE_ID = 40;
+  const CORE_GRAD_LEVEL_ID = 20;
+
+  const CHAPTERS = Object.freeze([
+    Object.freeze({ id: 1, shortName: '第1章', name: '感知启蒙与毕业展', rangeLabel: '1～20关', phaseRangeLabel: '第1～4期', startId: 1, endId: 20, color: '#756482', subtitle: '冷暖配色、三分法与核心美育入门' }),
+    Object.freeze({ id: 2, shortName: '第2章', name: '色彩进阶与光影法则', rangeLabel: '21～40关', phaseRangeLabel: '第5～8期', startId: 21, endId: 40, color: '#B27D70', subtitle: '光影明暗、色温叙事与高阶调和' }),
+    Object.freeze({ id: 3, shortName: '第3章', name: '摄影构图与镜头语言', rangeLabel: '41～60关', phaseRangeLabel: '第9～12期', startId: 41, endId: 60, color: '#697D91', subtitle: '透视景深、黄金比例与视觉节奏' }),
+    Object.freeze({ id: 4, shortName: '第4章', name: '平面排版与信息秩序', rangeLabel: '61～80关', phaseRangeLabel: '第13～16期', startId: 61, endId: 80, color: '#5F6E82', subtitle: '网格层级、字号韵律与版面留白' }),
+    Object.freeze({ id: 5, shortName: '第5章', name: '家居软装与空间氛围', rangeLabel: '81～100关', phaseRangeLabel: '第17～20期', startId: 81, endId: 100, color: '#8A7665', subtitle: '材质肌理、层次灯光与居家比例' }),
+    Object.freeze({ id: 6, shortName: '第6章', name: '东方意境与器物美学', rangeLabel: '101～120关', phaseRangeLabel: '第21～24期', startId: 101, endId: 120, color: '#6D857E', subtitle: '宋瓷釉色、气韵留白与节气造景' }),
+    Object.freeze({ id: 7, shortName: '第7章', name: '穿搭造型与色彩诊断', rangeLabel: '121～140关', phaseRangeLabel: '第25～28期', startId: 121, endId: 140, color: '#9A6E78', subtitle: '冷暖诊断、廓形平衡与场合搭配' }),
+    Object.freeze({ id: 8, shortName: '第8章', name: '数字界面与视觉传达', rangeLabel: '141～160关', phaseRangeLabel: '第29～32期', startId: 141, endId: 160, color: '#5D7A8A', subtitle: '图标规范、对比可读与界面秩序' }),
+    Object.freeze({ id: 9, shortName: '第9章', name: '公共艺术与城市美学', rangeLabel: '161～180关', phaseRangeLabel: '第33～36期', startId: 161, endId: 180, color: '#7A8570', subtitle: '街角焕新、导视系统与城艺共生' }),
+    Object.freeze({ id: 10, shortName: '第10章', name: '大师终章与双年总策展', rangeLabel: '181～200关', phaseRangeLabel: '第37～40期', startId: 181, endId: 200, color: '#9A805A', subtitle: '跨界融通、展陈叙事与双年终章' })
   ]);
+
+  const EXTRA_PHASE_NAMES = Object.freeze([
+    '光影基础', '明暗调性', '对比和谐', '光色综合',
+    '取景几何', '景深视线', '瞬间节奏', '组照叙事',
+    '网格秩序', '字号层级', '图文留白', '出版编排',
+    '材质肌理', '灯光层次', '动线比例', '空间焕新',
+    '留白气韵', '器型釉色', '节气雅集', '东方营造',
+    '肤色冷暖', '廓形比例', '材质叠搭', '场合造型',
+    '图标系统', '对比可读', '卡片布局', '体验传达',
+    '导视秩序', '街角雕塑', '光影建筑', '城艺共生',
+    '观念提炼', '展陈动线', '跨界融合', '双年终章'
+  ]);
+
+  function clampByte(n) {
+    return Math.max(0, Math.min(255, Math.round(n)));
+  }
+
+  function shiftHexColor(hex, delta) {
+    const cleaned = String(hex || '#756482').replace('#', '');
+    if (cleaned.length !== 6) {
+      return '#756482';
+    }
+    const r = clampByte(parseInt(cleaned.slice(0, 2), 16) + delta);
+    const g = clampByte(parseInt(cleaned.slice(2, 4), 16) + delta);
+    const b = clampByte(parseInt(cleaned.slice(4, 6), 16) + delta);
+    const toHex = function (v) { return v.toString(16).padStart(2, '0'); };
+    return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+  }
+
+  function buildPhases() {
+    const list = [
+      Object.freeze({ id: 1, shortName: '第一期', name: '感知启蒙', rangeLabel: '1～5关', color: '#756482' }),
+      Object.freeze({ id: 2, shortName: '第二期', name: '法则进阶', rangeLabel: '6～10关', color: '#6D857E' }),
+      Object.freeze({ id: 3, shortName: '第三期', name: '意境表达', rangeLabel: '11～15关', color: '#B27D70' }),
+      Object.freeze({ id: 4, shortName: '第四期', name: '融通策展', rangeLabel: '16～20关', color: '#697D91' })
+    ];
+    for (let p = 5; p <= MAX_PHASE_ID; p += 1) {
+      const start = (p - 1) * 5 + 1;
+      const end = p * 5;
+      const chIndex = Math.floor((p - 1) / 4);
+      const localStep = (p - 1) % 4;
+      const chapter = CHAPTERS[chIndex] || CHAPTERS[0];
+      const delta = (localStep - 1) * 10;
+      list.push(Object.freeze({
+        id: p,
+        shortName: `第${p}期`,
+        name: EXTRA_PHASE_NAMES[p - 5] || `进阶${p}`,
+        rangeLabel: `${start}～${end}关`,
+        color: shiftHexColor(chapter.color, delta)
+      }));
+    }
+    return Object.freeze(list);
+  }
+
+  const PHASES = buildPhases();
 
   const DIMENSIONS = Object.freeze({
     color: Object.freeze({ id: 'color', name: '色彩', color: '#996457', bg: '#F4E8E4' }),
@@ -105,11 +171,55 @@
     Object.freeze({ clearedCount: 20, rankName: '院长', rankFullTitle: '虚拟院长（虚拟美术学教授）', tierGroup: '院长', milestoneMessage: '圆满毕业！已成为虚拟的清华美术学院美术学教授暨虚拟院长！' })
   ]);
 
-  // 3 款原创莫兰迪纪念证书画框皮肤（虚拟金币装扮，不复制真实毕业证）
+  const MASTER_CHAPTER_TIERS = Object.freeze([
+    Object.freeze({ group: '彩光研修', stages: ['观光者', '调色师', '光影匠', '色律导师'] }),
+    Object.freeze({ group: '镜语研习', stages: ['取景手', '光圈客', '构图师', '镜语导师'] }),
+    Object.freeze({ group: '版式匠心', stages: ['排印手', '网格师', '编排匠', '版式导师'] }),
+    Object.freeze({ group: '空间造境', stages: ['软装客', '光氛师', '置景匠', '空间导师'] }),
+    Object.freeze({ group: '东方雅集', stages: ['寻器人', '品釉客', '意境师', '雅集导师'] }),
+    Object.freeze({ group: '造型顾问', stages: ['辨色手', '廓形师', '搭配客', '造型导师'] }),
+    Object.freeze({ group: '界面架构', stages: ['符标手', '排版师', '交互匠', '界面导师'] }),
+    Object.freeze({ group: '城艺营造', stages: ['街景客', '导视师', '公艺匠', '城艺导师'] }),
+    Object.freeze({ group: '双年总策', stages: ['策展人', '主策展', '艺评官', '双年荣誉'] })
+  ]);
+
+  function buildMasterRankLadder() {
+    const entries = [];
+    for (let cleared = 21; cleared <= MAX_LEVEL_ID; cleared += 1) {
+      const offset = cleared - 21;
+      const tierIdx = Math.floor(offset / 20);
+      const inChapter = offset % 20;
+      const stageIdx = Math.floor(inChapter / 5);
+      const stepNum = (inChapter % 5) + 1;
+      const tier = MASTER_CHAPTER_TIERS[tierIdx];
+      const chapter = CHAPTERS[tierIdx + 1];
+      const stageLabel = tier.stages[stageIdx];
+      const isGrandFinale = cleared === MAX_LEVEL_ID;
+      entries.push(Object.freeze({
+        clearedCount: cleared,
+        rankName: isGrandFinale ? '双年总策·大满贯' : `${stageLabel}·${stepNum}阶`,
+        rankFullTitle: isGrandFinale
+          ? '虚拟双年总策展人（二百关大满贯）'
+          : `虚拟${tier.group} · ${stageLabel}第${stepNum}阶`,
+        tierGroup: tier.group,
+        chapterId: chapter.id,
+        milestoneMessage: isGrandFinale
+          ? '圆满通关 200 关！荣膺虚拟美院双年总策展人（原创游戏荣誉称号）！'
+          : `已通关第 ${cleared} 关，晋升虚拟「${chapter.name}」${stageLabel}第${stepNum}阶！`
+      }));
+    }
+    return Object.freeze(entries);
+  }
+
+  const MASTER_RANK_LADDER = buildMasterRankLadder();
+
+  // 5 款原创莫兰迪纪念证书画框皮肤（虚拟金币装扮，不复制真实毕业证）
   const CERTIFICATE_FRAMES = Object.freeze([
     Object.freeze({ id: 'paper_classic', name: '宣纸紫荆框', cost: 0, border: '#8D7B9B', accent: '#B69B74', bg: '#FAF7F1' }),
     Object.freeze({ id: 'celadon_mist', name: '青瓷雾松框', cost: 60, border: '#627B74', accent: '#9BB2A9', bg: '#F2F6F4' }),
-    Object.freeze({ id: 'terracotta_gold', name: '陶土流金框', cost: 120, border: '#9E6B5E', accent: '#C4A573', bg: '#FBF5EE' })
+    Object.freeze({ id: 'terracotta_gold', name: '陶土流金框', cost: 120, border: '#9E6B5E', accent: '#C4A573', bg: '#FBF5EE' }),
+    Object.freeze({ id: 'dunhuang_ochre', name: '敦煌赭石框', cost: 180, border: '#A36D4B', accent: '#D0A56E', bg: '#FBF4E8' }),
+    Object.freeze({ id: 'bauhaus_prism', name: '包豪斯棱镜框', cost: 260, border: '#4F6278', accent: '#B87A6B', bg: '#F4F5F7' })
   ]);
 
   // 20 枚独一无二的莫兰迪徽章
@@ -301,7 +411,7 @@
   function validateLevelSchema(level) {
     assertPlainObject(level, 'level', 'unknown');
     const label = String(level.id);
-    if (!Number.isInteger(level.id) || level.id < 1 || level.id > 20) {
+    if (!Number.isInteger(level.id) || level.id < MIN_LEVEL_ID || level.id > MAX_LEVEL_ID) {
       throw new Error(`关卡 ID 无效: ${label}`);
     }
     if (level.phase !== Math.ceil(level.id / 5)) {
@@ -380,6 +490,16 @@
     return PHASES.find(function (p) { return p.id === Number(id); }) || PHASES[0];
   }
 
+  function getChapterById(id) {
+    return CHAPTERS.find(function (c) { return c.id === Number(id); }) || CHAPTERS[0];
+  }
+
+  function getChapterByLevelId(levelId) {
+    const safe = Math.max(MIN_LEVEL_ID, Math.min(MAX_LEVEL_ID, Math.floor(Number(levelId) || 1)));
+    const idx = Math.floor((safe - 1) / 20);
+    return CHAPTERS[idx] || CHAPTERS[0];
+  }
+
   function getDimensionMeta(dimId) {
     return DIMENSIONS[dimId] || DIMENSIONS.color;
   }
@@ -394,6 +514,21 @@
     return RANK_LADDER[safe];
   }
 
+  function getExtendedRankByClearedCount(clearedCount) {
+    const safe = Number.isFinite(Number(clearedCount))
+      ? Math.max(0, Math.min(MAX_LEVEL_ID, Math.floor(Number(clearedCount))))
+      : 0;
+    if (safe <= CORE_GRAD_LEVEL_ID) {
+      return RANK_LADDER[safe];
+    }
+    return MASTER_RANK_LADDER[safe - CORE_GRAD_LEVEL_ID - 1];
+  }
+
+  function getExtendedLevelTargetRank(levelId) {
+    const safe = Math.max(MIN_LEVEL_ID, Math.min(MAX_LEVEL_ID, Math.floor(Number(levelId) || 1)));
+    return getExtendedRankByClearedCount(safe);
+  }
+
   function getFrameTheme(frameId) {
     return CERTIFICATE_FRAMES.find(function (f) { return f.id === frameId; }) || CERTIFICATE_FRAMES[0];
   }
@@ -403,13 +538,21 @@
     return `THAA-RPG-P${Math.ceil(levelId / 5)}-L${padded}`;
   }
 
-  function buildLevelCertificate(level, record, frameId) {
-    const targetRank = getLevelTargetRank(level.id);
+  function buildLevelCertificate(level, record, options) {
+    const isObjOpts = options !== null && typeof options === 'object';
+    const frameId = isObjOpts ? options.frameId : options;
+    const targetRank = level.id > CORE_GRAD_LEVEL_ID
+      ? getExtendedLevelTargetRank(level.id)
+      : getLevelTargetRank(level.id);
     const phase = getPhaseById(level.phase);
+    const chapter = getChapterByLevelId(level.id);
     const dim = getDimensionMeta(level.dimension);
     const frame = getFrameTheme(frameId);
     return {
       levelId: level.id,
+      chapterId: chapter.id,
+      chapterName: chapter.name,
+      chapterLabel: `${chapter.shortName} · ${chapter.name}`,
       certificateCode: (record && record.certificateCode) || buildCertificateCode(level.id),
       certificateTitle: `第 ${level.id} 关 · 虚拟通关证书`,
       levelTitle: level.title,
@@ -560,11 +703,104 @@
     ].join('');
   }
 
-  // 20 只审美迷障怪原创 SVG（idle / hit / purified 三态）
+  const PROCEDURAL_MONSTER_SHAPES = Object.freeze(['blob', 'square', 'spiky', 'diamond', 'tilt', 'crown', 'arch', 'hex']);
+  const BADGE_MOTIF_COUNT = 12;
+
+  function buildProceduralMonsterSilhouette(shape, bodyColor) {
+    if (shape === 'square') {
+      return `<rect x="14" y="16" width="36" height="34" rx="10" fill="${bodyColor}" stroke="#3A353B" stroke-width="2"/>`;
+    }
+    if (shape === 'spiky') {
+      return `<polygon points="32,8 40,20 52,18 46,32 52,46 38,44 32,54 26,44 12,46 18,32 12,18 24,20" fill="${bodyColor}" stroke="#3A353B" stroke-width="1.8"/>`;
+    }
+    if (shape === 'diamond') {
+      return `<polygon points="32,10 52,32 32,52 12,32" fill="${bodyColor}" stroke="#3A353B" stroke-width="2"/>`;
+    }
+    if (shape === 'tilt') {
+      return `<rect x="15" y="16" width="34" height="34" rx="9" fill="${bodyColor}" stroke="#3A353B" stroke-width="2" transform="rotate(-10 32 33)"/>`;
+    }
+    if (shape === 'crown') {
+      return `<path d="M14,48 L12,20 L23,28 L32,12 L41,28 L52,20 L50,48 Z" fill="${bodyColor}" stroke="#DEC48F" stroke-width="2.2"/>`;
+    }
+    if (shape === 'arch') {
+      return `<path d="M14,50 L14,28 A18,16 0 0 1 50,28 L50,50 Z" fill="${bodyColor}" stroke="#3A353B" stroke-width="2"/>`;
+    }
+    if (shape === 'hex') {
+      return `<polygon points="20,12 44,12 54,32 44,50 20,50 10,32" fill="${bodyColor}" stroke="#3A353B" stroke-width="2"/>`;
+    }
+    return `<path d="M16,46 Q14,18 32,14 Q50,18 48,46 Q40,54 32,52 Q24,54 16,46 Z" fill="${bodyColor}" stroke="#3A353B" stroke-width="2"/>`;
+  }
+
+  function buildProceduralMonsterAccessory(variant, hornColor) {
+    if (variant === 1) {
+      return `<path d="M32,14 Q25,5 19,10 Q25,14 32,14 Z" fill="${hornColor}"/><path d="M32,14 Q39,5 45,10 Q39,14 32,14 Z" fill="${hornColor}"/>`;
+    }
+    if (variant === 2) {
+      return `<circle cx="22" cy="11" r="2.8" fill="${hornColor}"/><circle cx="32" cy="8" r="3.4" fill="${hornColor}"/><circle cx="42" cy="11" r="2.8" fill="${hornColor}"/>`;
+    }
+    if (variant === 3) {
+      return `<rect x="28" y="6" width="8" height="10" rx="3" fill="${hornColor}" stroke="#3A353B" stroke-width="1"/>`;
+    }
+    if (variant === 4) {
+      return `<polygon points="18,16 23,6 28,15" fill="${hornColor}"/><polygon points="36,15 41,6 46,16" fill="${hornColor}"/>`;
+    }
+    if (variant === 5) {
+      return `<polygon points="32,4 34.5,9.5 40,10 36,14 37,19.5 32,16.5 27,19.5 28,14 24,10 29.5,9.5" fill="${hornColor}"/>`;
+    }
+    return `<circle cx="20" cy="14" r="4" fill="${hornColor}"/><circle cx="44" cy="14" r="4" fill="${hornColor}"/>`;
+  }
+
+  function buildProceduralMonsterSvg(safeId, mood, px) {
+    const chapter = getChapterByLevelId(safeId);
+    const shift = ((safeId * 7) % 5 - 2) * 10;
+    const baseBody = shiftHexColor(chapter.color, shift);
+    const hornColor = shiftHexColor(baseBody, 48);
+    const cheekColor = shiftHexColor(baseBody, -28);
+    const shape = PROCEDURAL_MONSTER_SHAPES[(safeId * 3) % PROCEDURAL_MONSTER_SHAPES.length];
+    const accVariant = (safeId * 5) % 6;
+    const isPurified = mood === 'purified';
+    const isHit = mood === 'hit';
+    const bodyColor = isPurified ? '#8DA89F' : (isHit ? '#C28A80' : baseBody);
+    const silhouette = buildProceduralMonsterSilhouette(shape, bodyColor);
+    const halo = isPurified
+      ? '<ellipse cx="32" cy="8" rx="12" ry="3.2" fill="none" stroke="#D5B97F" stroke-width="2"/>'
+      : buildProceduralMonsterAccessory(accVariant, hornColor);
+    const eyes = isPurified
+      ? '<path d="M22,31 Q26,26 30,31 M34,31 Q38,26 42,31" fill="none" stroke="#FAF8F4" stroke-width="2.4" stroke-linecap="round"/>'
+      : (isHit
+        ? '<path d="M22,27 L28,33 M28,27 L22,33 M36,27 L42,33 M42,27 L36,33" stroke="#FAF8F4" stroke-width="2.2" stroke-linecap="round"/>'
+        : '<circle cx="25" cy="30" r="4" fill="#FAF8F4"/><circle cx="39" cy="30" r="4" fill="#FAF8F4"/><circle cx="26" cy="30" r="2" fill="#3A353B"/><circle cx="40" cy="30" r="2" fill="#3A353B"/>');
+    const mouth = isPurified
+      ? '<path d="M25,40 Q32,46 39,40" fill="none" stroke="#FAF8F4" stroke-width="2.2" stroke-linecap="round"/>'
+      : (isHit
+        ? '<ellipse cx="32" cy="41" rx="5" ry="3.5" fill="#3A353B"/>'
+        : '<path d="M25,42 Q32,37 39,42" fill="none" stroke="#3A353B" stroke-width="2" stroke-linecap="round"/>');
+    const charmX = 16 + ((safeId * 11) % 33);
+    const charm = `<circle cx="${charmX}" cy="44" r="1.8" fill="#F6EFE2" fill-opacity="0.65"/>`;
+    return [
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 64 60" role="img" aria-label="第${safeId}关审美迷障怪">`,
+      halo,
+      silhouette,
+      `<circle cx="20" cy="37" r="3" fill="${cheekColor}" fill-opacity="0.45"/>`,
+      `<circle cx="44" cy="37" r="3" fill="${cheekColor}" fill-opacity="0.45"/>`,
+      eyes,
+      mouth,
+      charm,
+      '</svg>'
+    ].join('');
+  }
+
+  // 200 只审美迷障怪原创 SVG（1～20 保持完全一致；21～200 基于章节色板程序化生成）
   function renderMonsterSvg(levelId, mood, size) {
+    const rawNum = Number(levelId);
+    const numericId = Number.isFinite(rawNum) && rawNum > 0 ? Math.floor(rawNum) : 1;
+    const px = Number.isFinite(Number(size)) && Number(size) > 0 ? Math.round(Number(size)) : 64;
+    if (numericId > CORE_GRAD_LEVEL_ID) {
+      return buildProceduralMonsterSvg(Math.min(MAX_LEVEL_ID, numericId), mood, px);
+    }
+
     const idx = Math.max(0, Math.min(19, (Number(levelId) || 1) - 1));
     const st = MONSTER_STYLES[idx];
-    const px = Number.isFinite(Number(size)) && Number(size) > 0 ? Math.round(Number(size)) : 64;
     const isPurified = mood === 'purified';
     const isHit = mood === 'hit';
     const bodyColor = isPurified ? '#8DA89F' : (isHit ? '#C28A80' : st.body);
@@ -610,20 +846,65 @@
     ].join('');
   }
 
-  function renderBadgeSvg(levelId, size) {
-    const numId = Number(levelId);
-    const design = BADGE_DESIGNS[numId];
-    if (!design) {
-      throw new Error(`未知徽章 ID: ${levelId}`);
-    }
-    const px = Number.isFinite(Number(size)) && Number(size) > 0 ? Math.round(Number(size)) : 56;
+  function buildProceduralBadgeMotif(variant, accentA, accentB, cream) {
+    const motifs = [
+      `<polygon points="24,11 36,33 12,33" fill="none" stroke="${cream}" stroke-width="2"/><polygon points="24,17 31,31 17,31" fill="${accentA}" fill-opacity="0.88"/>`,
+      `<path d="M13,34 L13,22 A11,11 0 0 1 35,22 L35,34 Z" fill="${accentA}" stroke="${cream}" stroke-width="1.6"/><circle cx="24" cy="22" r="4.5" fill="${cream}"/>`,
+      `<circle cx="24" cy="24" r="11" fill="none" stroke="${cream}" stroke-width="1.8"/><circle cx="24" cy="24" r="6.5" fill="none" stroke="${accentA}" stroke-width="2.6"/><circle cx="24" cy="24" r="2.8" fill="${accentB}"/>`,
+      `<rect x="13" y="13" width="22" height="22" rx="3" fill="none" stroke="${cream}" stroke-width="1.8"/><rect x="16" y="16" width="8" height="16" rx="1" fill="${accentA}"/><rect x="26" y="16" width="6" height="7" rx="1" fill="${accentB}"/>`,
+      `<path d="M24,11 C31,18 33,27 24,36 C15,27 17,18 24,11 Z" fill="${accentA}" stroke="${cream}" stroke-width="1.6"/><line x1="24" y1="15" x2="24" y2="33" stroke="${cream}" stroke-width="1.4"/>`,
+      `<path d="M10,33 L19,19 L27,29 L33,21 L38,33 Z" fill="${accentA}"/><circle cx="31" cy="15" r="3.6" fill="${cream}"/>`,
+      `<rect x="12" y="16" width="24" height="4" rx="1.5" fill="${cream}"/><rect x="15" y="21" width="4" height="12" fill="${accentA}"/><rect x="22" y="21" width="4" height="12" fill="${accentB}"/><rect x="29" y="21" width="4" height="12" fill="${accentA}"/>`,
+      `<polygon points="24,10 29,19 38,24 29,29 24,38 19,29 10,24 19,19" fill="${accentA}" stroke="${cream}" stroke-width="1.4"/><circle cx="24" cy="24" r="3.2" fill="${cream}"/>`,
+      `<circle cx="24" cy="18" r="5" fill="${accentA}" fill-opacity="0.9"/><circle cx="18" cy="28" r="5" fill="${accentB}" fill-opacity="0.9"/><circle cx="30" cy="28" r="5" fill="${cream}" fill-opacity="0.88"/>`,
+      `<path d="M10,26 Q17,18 24,26 T38,26" fill="none" stroke="${cream}" stroke-width="2.2"/><path d="M10,32 Q17,24 24,32 T38,32" fill="none" stroke="${accentA}" stroke-width="2"/><circle cx="24" cy="16" r="4" fill="${accentB}"/>`,
+      `<path d="M10,24 Q24,12 38,24 Q24,36 10,24 Z" fill="none" stroke="${cream}" stroke-width="2"/><circle cx="24" cy="24" r="5" fill="${accentA}"/><circle cx="24" cy="24" r="2" fill="${cream}"/>`,
+      `<path d="M12,21 L24,12 L36,21 Z" fill="${accentA}"/><rect x="16" y="21" width="16" height="13" rx="1.5" fill="${cream}"/><rect x="21" y="25" width="6" height="9" fill="${accentB}"/>`
+    ];
+    return motifs[variant % motifs.length];
+  }
+
+  function buildProceduralBadgeSvg(numId, px) {
+    const chapter = getChapterByLevelId(numId);
+    const shift = ((numId * 11) % 7 - 3) * 8;
+    const bg = shiftHexColor(chapter.color, shift);
+    const rim = '#E8DAC6';
+    const accentA = shiftHexColor(bg, 56);
+    const accentB = shiftHexColor(bg, -34);
+    const cream = '#F6F1E8';
+    const motifIdx = (numId - 21) % BADGE_MOTIF_COUNT;
+    const rot = (((numId * 13) % 4) * 90) % 360;
+    const dotX = 14 + ((numId * 7) % 21);
+    const dotY = 14 + ((numId * 5) % 21);
+    const motif = buildProceduralBadgeMotif(motifIdx, accentA, accentB, cream);
+    const innerGroup = rot === 0 ? motif : `<g transform="rotate(${rot} 24 24)">${motif}</g>`;
     return [
       `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 48 48" role="img" aria-label="第${numId}关虚拟标志">`,
-      `<circle cx="24" cy="24" r="22" fill="${design.bg}" stroke="${design.rim}" stroke-width="2.4"/>`,
-      `<circle cx="24" cy="24" r="18.2" fill="none" stroke="${design.rim}" stroke-opacity="0.42" stroke-width="1" stroke-dasharray="2.5 2"/>`,
-      design.motif,
+      `<circle cx="24" cy="24" r="22" fill="${bg}" stroke="${rim}" stroke-width="2.4"/>`,
+      `<circle cx="24" cy="24" r="18.2" fill="none" stroke="${rim}" stroke-opacity="0.42" stroke-width="1" stroke-dasharray="2.5 2"/>`,
+      innerGroup,
+      `<circle cx="${dotX}" cy="${dotY}" r="1.5" fill="${rim}" fill-opacity="0.72"/>`,
       '</svg>'
     ].join('');
+  }
+
+  function renderBadgeSvg(levelId, size) {
+    const numId = Number(levelId);
+    const px = Number.isFinite(Number(size)) && Number(size) > 0 ? Math.round(Number(size)) : 56;
+    if (BADGE_DESIGNS[numId]) {
+      const design = BADGE_DESIGNS[numId];
+      return [
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 48 48" role="img" aria-label="第${numId}关虚拟标志">`,
+        `<circle cx="24" cy="24" r="22" fill="${design.bg}" stroke="${design.rim}" stroke-width="2.4"/>`,
+        `<circle cx="24" cy="24" r="18.2" fill="none" stroke="${design.rim}" stroke-opacity="0.42" stroke-width="1" stroke-dasharray="2.5 2"/>`,
+        design.motif,
+        '</svg>'
+      ].join('');
+    }
+    if (!Number.isInteger(numId) || numId < MIN_LEVEL_ID || numId > MAX_LEVEL_ID) {
+      throw new Error(`未知徽章 ID: ${levelId}`);
+    }
+    return buildProceduralBadgeSvg(numId, px);
   }
 
   // 开场「一划开眼 · 审美魔镜」双态对比互动 SVG（左侧莫兰迪美院开眼态 vs 右侧刺眼杂乱迷障态）
@@ -727,23 +1008,33 @@
     ].join('');
   }
 
+  ArtQuestRPG.MIN_LEVEL_ID = MIN_LEVEL_ID;
+  ArtQuestRPG.MAX_LEVEL_ID = MAX_LEVEL_ID;
+  ArtQuestRPG.MAX_PHASE_ID = MAX_PHASE_ID;
+  ArtQuestRPG.CORE_GRAD_LEVEL_ID = CORE_GRAD_LEVEL_ID;
   ArtQuestRPG.DISCLAIMER_TEXT = DISCLAIMER_TEXT;
   ArtQuestRPG.CERT_DISCLAIMER_TEXT = CERT_DISCLAIMER_TEXT;
   ArtQuestRPG.MORANDI = MORANDI;
+  ArtQuestRPG.CHAPTERS = CHAPTERS;
   ArtQuestRPG.PHASES = PHASES;
   ArtQuestRPG.DIMENSIONS = DIMENSIONS;
   ArtQuestRPG.MECHANIC_TYPES = MECHANIC_TYPES;
   ArtQuestRPG.SCENE_PRESETS = SCENE_PRESETS;
   ArtQuestRPG.RANK_LADDER = RANK_LADDER;
+  ArtQuestRPG.MASTER_RANK_LADDER = MASTER_RANK_LADDER;
   ArtQuestRPG.CERTIFICATE_FRAMES = CERTIFICATE_FRAMES;
   ArtQuestRPG.validateLevelSchema = validateLevelSchema;
   ArtQuestRPG.registerLevels = registerLevels;
   ArtQuestRPG.getAllLevels = getAllLevels;
   ArtQuestRPG.getLevelById = getLevelById;
   ArtQuestRPG.getPhaseById = getPhaseById;
+  ArtQuestRPG.getChapterById = getChapterById;
+  ArtQuestRPG.getChapterByLevelId = getChapterByLevelId;
   ArtQuestRPG.getDimensionMeta = getDimensionMeta;
   ArtQuestRPG.getRankByClearedCount = getRankByClearedCount;
   ArtQuestRPG.getLevelTargetRank = getLevelTargetRank;
+  ArtQuestRPG.getExtendedRankByClearedCount = getExtendedRankByClearedCount;
+  ArtQuestRPG.getExtendedLevelTargetRank = getExtendedLevelTargetRank;
   ArtQuestRPG.getFrameTheme = getFrameTheme;
   ArtQuestRPG.buildCertificateCode = buildCertificateCode;
   ArtQuestRPG.buildLevelCertificate = buildLevelCertificate;

@@ -2,14 +2,23 @@
   'use strict';
 
   const RPG = root.ArtQuestRPG;
-  if (!RPG || !RPG.Storage || !RPG.AtlasRank || !RPG.BattleStage || !RPG.Sound) {
-    throw new Error('缺少前置模块：请确认 8 个脚本按顺序加载');
+  if (!RPG || !RPG.Storage || !RPG.AtlasRank || !RPG.BattleStage || !RPG.Sound || !RPG.Telemetry || !RPG.Share || !RPG.LiveOps) {
+    throw new Error('缺少前置模块：请确认 12 个脚本按顺序加载');
   }
 
   const Storage = RPG.Storage;
   const Atlas = RPG.AtlasRank;
   const Stage = RPG.BattleStage;
   const Sound = RPG.Sound;
+  const Telemetry = RPG.Telemetry;
+  const Share = RPG.Share;
+  const LiveOps = RPG.LiveOps;
+
+  const MAX_LEVEL = RPG.MAX_LEVEL_ID || 200;
+  const CORE_GRAD_ID = RPG.CORE_GRAD_LEVEL_ID || 20;
+  const MAX_STARS = MAX_LEVEL * 3;
+  const SHARE_BONUS_COINS = 30;
+  const SHARE_BONUS_EXP = 50;
 
   const DOMAIN_META = Object.freeze({
     color: { name: '色彩', total: 4 },
@@ -22,7 +31,9 @@
   const appState = {
     save: Storage.loadState(),
     activeTab: 'campus',
+    activeChapter: 1,
     activePhase: 1,
+    certWallFilter: 'chapter',
     selectedAtlasNodeId: 'color_temp',
     inBattle: false,
     battleLevelId: 1,
@@ -48,7 +59,14 @@
     gateIsReplay: false,
     gateMagicPct: 68,
     gateMagicChimePlayed: false,
+    gateMagicDragTracked: false,
     gateAwakenRafId: null,
+    shareMode: 'game',
+    shareLevelId: null,
+    sharePosterUrl: '',
+    shareInfo: null,
+    incomingChallengeId: null,
+    analyticsCloud: null,
     toastTimer: null,
     popTimer: null,
     critFxTimer: null
@@ -107,20 +125,39 @@
   // 顶部状态栏 & 底部导航
   // ---------------------------------------------------------------------------
 
+  function getDisplayRank(clearedCount) {
+    if (typeof RPG.getExtendedRankByClearedCount === 'function') {
+      return RPG.getExtendedRankByClearedCount(clearedCount);
+    }
+    return RPG.getRankByClearedCount(clearedCount);
+  }
+
+  function getDisplayLevelTargetRank(levelId) {
+    if (typeof RPG.getExtendedLevelTargetRank === 'function') {
+      return RPG.getExtendedLevelTargetRank(levelId);
+    }
+    return RPG.getLevelTargetRank(levelId);
+  }
+
+  function formatShortRank(rankName) {
+    return String(rankName || '小白').replace(/（.*）/, '');
+  }
+
   function renderTopBar() {
     const clearedCount = appState.save.clearedIds.length;
-    const rank = RPG.getRankByClearedCount(clearedCount);
-    const shortName = rank.rankName.replace(/（.*）/, '');
-    const pct = Math.min(100, Math.round((clearedCount / 20) * 100));
+    const rank = getDisplayRank(clearedCount);
+    const shortName = formatShortRank(rank.rankName);
+    const pct = Math.min(100, Math.round((clearedCount / MAX_LEVEL) * 100));
 
     byId('hud-rank-badge').textContent = shortName;
+    byId('hud-rank-badge').title = rank.rankFullTitle;
     byId('hud-exp-text').textContent = `EXP ${appState.save.exp}`;
     byId('hud-exp-fill').style.width = `${pct}%`;
     const track = byId('hud-exp-fill').parentElement;
     if (track) {
       track.setAttribute('aria-valuenow', String(pct));
     }
-    byId('hud-coins').textContent = `🪙 ${appState.save.coins}`;
+    byId('hud-coins').textContent = `🪙${appState.save.coins}`;
 
     const sndOn = Boolean(appState.save.soundEnabled);
     const sndBtn = byId('btn-sound-toggle');
@@ -132,7 +169,7 @@
     if (streakEl) {
       streakEl.hidden = streak <= 0;
       if (streak > 0) {
-        streakEl.textContent = `🔥 连闯 ${streak}`;
+        streakEl.textContent = `🔥${streak}`;
       }
     }
 
@@ -186,12 +223,12 @@
 
   function getNextTargetLevelId() {
     const clearedSet = new Set(appState.save.clearedIds);
-    for (let id = 1; id <= 20; id += 1) {
+    for (let id = 1; id <= MAX_LEVEL; id += 1) {
       if (!clearedSet.has(id)) {
         return id;
       }
     }
-    return 20;
+    return MAX_LEVEL;
   }
 
   function countTotalStars() {
@@ -204,12 +241,12 @@
   }
 
   function buildRankRoadmapHtml(clearedCount) {
-    const curRank = RPG.getRankByClearedCount(clearedCount);
-    if (clearedCount >= 20) {
+    const curRank = getDisplayRank(clearedCount);
+    if (clearedCount >= MAX_LEVEL) {
       return [
-        '<div class="roadmap-head"><span>🎓 已登顶【虚拟院长】最高荣誉</span><span class="roadmap-pct">20 / 20</span></div>',
+        `<div class="roadmap-head"><span>👑 已登顶【双年总策展人】大满贯</span><span class="roadmap-pct">${MAX_LEVEL} / ${MAX_LEVEL}</span></div>`,
         '<div class="roadmap-bar-track"><div class="roadmap-bar-fill" style="width:100%;"></div></div>',
-        '<div class="roadmap-note">可自由刷满 60 星、挑战 5 座秘境副本并兑换画框</div>'
+        `<div class="roadmap-note">可自由刷满 ${MAX_STARS} 星、挑战 5 座秘境副本并收藏 5 款画框</div>`
       ].join('');
     }
     if (clearedCount === 0) {
@@ -230,36 +267,201 @@
       { target: 6, label: '研究生一', prev: 2 },
       { target: 9, label: '博士候选', prev: 6 },
       { target: 17, label: '虚拟助理教授', prev: 9 },
-      { target: 20, label: '虚拟院长', prev: 17 }
+      { target: 20, label: '虚拟院长（核心毕业）', prev: 17 },
+      { target: 40, label: '第2章 · 色彩光影', prev: 20 },
+      { target: 60, label: '第3章 · 摄影镜头', prev: 40 },
+      { target: 80, label: '第4章 · 平面排版', prev: 60 },
+      { target: 100, label: '第5章 · 家居空间', prev: 80 },
+      { target: 120, label: '第6章 · 东方器物', prev: 100 },
+      { target: 140, label: '第7章 · 穿搭诊断', prev: 120 },
+      { target: 160, label: '第8章 · 数字界面', prev: 140 },
+      { target: 180, label: '第9章 · 公共艺术', prev: 160 },
+      { target: 200, label: '第10章 · 双年总策', prev: 180 }
     ];
     const nextMs = milestones.find(function (m) { return clearedCount < m.target; }) || milestones[milestones.length - 1];
-    const nextRank = RPG.getRankByClearedCount(clearedCount + 1);
+    const nextRank = getDisplayRank(clearedCount + 1);
     const pct = Math.max(6, Math.min(100, Math.round(((clearedCount - nextMs.prev) / (nextMs.target - nextMs.prev)) * 100)));
-    const nextShort = nextRank.rankName.replace(/（.*）/, '');
-    const curShort = curRank.rankName.replace(/（.*）/, '');
+    const nextShort = formatShortRank(nextRank.rankName);
+    const curShort = formatShortRank(curRank.rankName);
     return [
       `<div class="roadmap-head"><span>${escapeHtml(curShort)} → 下一关升【${escapeHtml(nextShort)}】</span><span class="roadmap-pct">${clearedCount} / ${nextMs.target}</span></div>`,
       `<div class="roadmap-bar-track"><div class="roadmap-bar-fill" style="width:${pct}%;"></div></div>`,
-      `<div class="roadmap-note">距大阶里程碑「${escapeHtml(nextMs.label)}」还差 ${nextMs.target - clearedCount} 关</div>`
+      `<div class="roadmap-note">距「${escapeHtml(nextMs.label)}」里程碑还差 ${nextMs.target - clearedCount} 关</div>`
     ].join('');
+  }
+
+  function renderLiveOpsCard() {
+    const host = byId('liveops-card');
+    if (!host) return;
+    const checkIn = LiveOps.getCheckInInfo(appState.save);
+    const daily = LiveOps.getDailyChallenge(appState.save);
+    const vet = LiveOps.getVeteranGiftInfo(appState.save);
+    const milestones = LiveOps.evaluateMilestones(appState.save);
+    const clearedCount = appState.save.clearedIds.length;
+    const msPct = Math.min(100, Math.round((clearedCount / MAX_LEVEL) * 100));
+
+    const vetHtml = vet.eligible && !vet.claimed
+      ? [
+          '<div class="liveops-veteran-box">',
+          '<div class="liveops-veteran-info">',
+          `<div class="liveops-veteran-title">🎁 ${escapeHtml(vet.title)}</div>`,
+          `<div class="liveops-veteran-desc">老玩家专属 +${vet.rewardCoins}币 / +${vet.rewardExp}EXP，即刻开启大师十卷！</div>`,
+          '</div>',
+          '<button type="button" class="soft-btn is-gold liveops-compact-btn rpg-touch" id="btn-claim-veteran">立即领取</button>',
+          '</div>'
+        ].join('')
+      : '';
+
+    const cycleHtml = checkIn.cycle.map(function (item) {
+      const cls = item.claimed ? ' is-claimed' : (item.isToday ? ' is-today' : '');
+      return `<div class="checkin-day-pill${cls}">D${item.day}<strong>${item.claimed ? '✓' : `+${item.coins}`}</strong></div>`;
+    }).join('');
+
+    const claimCheckInBtn = checkIn.checkedInToday
+      ? '<span class="meta-chip is-sage">今日已签</span>'
+      : `<button type="button" class="soft-btn is-primary liveops-compact-btn rpg-touch" id="btn-claim-checkin">签到 +${checkIn.nextReward.coins}币</button>`;
+
+    const dailyLv = RPG.getLevelById(daily.levelId);
+    const dailyActionHtml = daily.clearedToday
+      ? '<span class="meta-chip is-sage">今日已完成</span>'
+      : `<button type="button" class="soft-btn is-gold liveops-compact-btn rpg-touch" id="btn-go-daily" data-daily-level="${daily.levelId}">双倍挑战 →</button>`;
+
+    const visibleMs = milestones.filter(function (m, idx) {
+      return m.claimable || (!m.claimed && (idx === 0 || milestones[idx - 1].unlocked));
+    }).slice(0, 4);
+    const msToShow = visibleMs.length > 0 ? visibleMs : milestones.slice(-4);
+    const msChipsHtml = msToShow.map(function (m) {
+      if (m.claimable) {
+        return `<button type="button" class="milestone-chip is-claimable" data-claim-ms="${escapeHtml(m.id)}">🎁 ${m.requiredCleared}关 +${m.rewardCoins}币</button>`;
+      }
+      if (m.claimed) {
+        return `<span class="milestone-chip is-claimed">✓ ${m.requiredCleared}关</span>`;
+      }
+      return `<span class="milestone-chip">${m.requiredCleared}关 +${m.rewardCoins}币</span>`;
+    }).join('');
+
+    host.innerHTML = [
+      '<div class="liveops-head">',
+      '<h2 class="liveops-title">画室运营补给</h2>',
+      `<span class="meta-chip is-gold">连签 ${checkIn.streakDay} 天</span>`,
+      '</div>',
+      vetHtml,
+      '<div class="liveops-checkin-row">',
+      `<div class="liveops-row-head"><span>7天阶梯签到</span>${claimCheckInBtn}</div>`,
+      `<div class="checkin-days-grid">${cycleHtml}</div>`,
+      '</div>',
+      '<div class="liveops-daily-row">',
+      '<div class="liveops-daily-info">',
+      `<div class="liveops-daily-title">⚡ 今日双倍：第 ${daily.levelId} 关 · ${escapeHtml(dailyLv.title)}</div>`,
+      `<div class="liveops-daily-sub">额外悬赏 +${daily.rewardCoins}币 / +${daily.rewardExp}EXP</div>`,
+      '</div>',
+      dailyActionHtml,
+      '</div>',
+      '<div class="liveops-milestone-box">',
+      `<div class="liveops-row-head"><span>十卷里程碑</span><span class="meta-chip is-purple">${clearedCount} / ${MAX_LEVEL}</span></div>`,
+      `<div class="milestone-track"><div class="milestone-track-fill" style="width:${msPct}%;"></div></div>`,
+      `<div class="milestone-claim-list">${msChipsHtml}</div>`,
+      '</div>'
+    ].join('');
+
+    bindLiveOpsButtons(checkIn, daily, vet, milestones);
+  }
+
+  function bindLiveOpsButtons(checkIn, daily, vet, milestones) {
+    const vetBtn = byId('btn-claim-veteran');
+    if (vetBtn) {
+      vetBtn.addEventListener('click', function () {
+        try {
+          appState.save = Storage.claimVeteranGift(appState.save, vet.rewardCoins, vet.rewardExp);
+          persist();
+          Sound.playCoin();
+          Telemetry.track('veteran_gift_claim', { coins: vet.rewardCoins, exp: vet.rewardExp });
+          renderTopBar();
+          renderCampus();
+          showToast(`🎁 已领老玩家开荒礼盒：+${vet.rewardCoins}币 / +${vet.rewardExp}EXP`);
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    }
+
+    const checkInBtn = byId('btn-claim-checkin');
+    if (checkInBtn) {
+      checkInBtn.addEventListener('click', function () {
+        try {
+          appState.save = Storage.claimDailyCheckIn(
+            appState.save,
+            checkIn.todayKey,
+            checkIn.nextReward.coins,
+            checkIn.nextReward.exp
+          );
+          persist();
+          Sound.playCoin();
+          Telemetry.track('checkin_claim', {
+            streakDay: checkIn.streakDay + 1,
+            coins: checkIn.nextReward.coins,
+            exp: checkIn.nextReward.exp
+          });
+          renderTopBar();
+          renderCampus();
+          showToast(`✅ 签到成功：+${checkIn.nextReward.coins}币 / +${checkIn.nextReward.exp}EXP`);
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    }
+
+    const dailyBtn = byId('btn-go-daily');
+    if (dailyBtn) {
+      dailyBtn.addEventListener('click', function () {
+        Sound.playTap();
+        Telemetry.track('daily_challenge_start', { levelId: daily.levelId });
+        startBattle(daily.levelId);
+      });
+    }
+
+    const msBtns = byId('liveops-card').querySelectorAll('[data-claim-ms]');
+    for (let i = 0; i < msBtns.length; i += 1) {
+      msBtns[i].addEventListener('click', function () {
+        const msId = this.getAttribute('data-claim-ms');
+        const ms = milestones.find(function (m) { return m.id === msId; });
+        if (!ms) return;
+        try {
+          appState.save = Storage.claimMilestoneReward(
+            appState.save,
+            ms.id,
+            ms.requiredCleared,
+            ms.rewardCoins,
+            ms.rewardExp
+          );
+          persist();
+          Sound.playCoin();
+          Telemetry.track('milestone_claim', { milestoneId: ms.id, requiredCleared: ms.requiredCleared });
+          renderTopBar();
+          renderCampus();
+          showToast(`🏆 领取「${ms.title}」：+${ms.rewardCoins}币 / +${ms.rewardExp}EXP`);
+        } catch (err) {
+          showToast(err.message);
+        }
+      });
+    }
   }
 
   function renderCampus() {
     const clearedCount = appState.save.clearedIds.length;
-    const rank = RPG.getRankByClearedCount(clearedCount);
+    const rank = getDisplayRank(clearedCount);
     const totalStars = countTotalStars();
     const nextId = getNextTargetLevelId();
+    const allLevels = RPG.getAllLevels();
 
     byId('campus-gate-hero').innerHTML = RPG.renderAcademyGateSvg({ doorsOpen: true });
 
     byId('campus-stats-strip').innerHTML = [
-      `<span class="hero-stat-chip">职级：${escapeHtml(rank.rankName.replace(/（.*）/, ''))}</span>`,
-      `<span class="hero-stat-chip">通关：${clearedCount} / 20</span>`,
-      `<span class="hero-stat-chip">总星：★ ${totalStars} / 60</span>`
+      `<span class="hero-stat-chip">职级：${escapeHtml(formatShortRank(rank.rankName))}</span>`,
+      `<span class="hero-stat-chip">通关：${clearedCount} / ${MAX_LEVEL}</span>`,
+      `<span class="hero-stat-chip">总星：★ ${totalStars} / ${MAX_STARS}</span>`
     ].join('');
 
-    // 美育四维眼力进度仪表盘（让成长体系一眼明明白白）
-    const allLevels = RPG.getAllLevels();
     const pillarMeta = [
       { key: 'color', icon: '🎨', label: '色彩' },
       { key: 'composition', icon: '📐', label: '构图' },
@@ -283,26 +485,29 @@
 
     const roadmapEl = byId('campus-rank-roadmap');
     roadmapEl.classList.toggle('is-urgent', clearedCount === 1);
-    roadmapEl.classList.toggle('is-dean', clearedCount >= 20);
+    roadmapEl.classList.toggle('is-dean', clearedCount >= CORE_GRAD_ID);
     roadmapEl.innerHTML = buildRankRoadmapHtml(clearedCount);
 
-    // 聚光卡已呈现唯一醒目的主战大按钮，仅在全通巡礼时额外显示快捷入口避免视觉重复
     const ctaBtn = byId('btn-continue-battle');
-    ctaBtn.hidden = clearedCount < 20;
-    if (clearedCount >= 20) {
-      ctaBtn.textContent = '🏆 院长巡礼：重战第 20 关刷星';
+    const isAllCleared = clearedCount >= MAX_LEVEL;
+    ctaBtn.hidden = clearedCount < CORE_GRAD_ID;
+    if (isAllCleared) {
+      ctaBtn.textContent = `🏆 大满贯巡礼：重战第 ${MAX_LEVEL} 关刷星`;
+    } else if (clearedCount >= CORE_GRAD_ID) {
+      ctaBtn.textContent = `🚀 继续征程：迎战第 ${nextId} 关`;
     }
+
+    renderLiveOpsCard();
 
     // 当前主战 Boss 聚光卡
     const targetLv = RPG.getLevelById(nextId);
-    const isAllCleared = clearedCount >= 20;
     const spotlightRibbon = clearedCount === 0
       ? '🔥 新生破冰首战 · 约 15 秒直觉通关'
       : (clearedCount === 1
         ? '🎓 升入【本科一】晋级战 · 约 15 秒'
-        : (isAllCleared ? '👑 院长满星巡礼推荐' : `⚔️ 当前主线讨伐 · 第 ${targetLv.id} 关`));
+        : (isAllCleared ? '👑 双年总策满星巡礼' : `⚔️ 当前主线讨伐 · 第 ${targetLv.id} 关`));
     const lootLine = isAllCleared
-      ? `重战最高 +25 EXP / +5 🪙 · 冲刺 60 星满分`
+      ? `重战最高 +25 EXP / +5 🪙 · 冲刺 ${MAX_STARS} 星满分`
       : `首通最高 +160 EXP / +25 🪙 · 授「${targetLv.badgeName}」`;
     const spotBtnText = isAllCleared
       ? '重战刷满星'
@@ -331,8 +536,41 @@
       });
     }
 
-    // 4 期分段切换胶囊（含每期通关进度）
-    const phaseHtml = RPG.PHASES.map(function (p) {
+    // 十卷章节切换胶囊
+    const chapterTabsEl = byId('chapter-tabs');
+    if (chapterTabsEl && Array.isArray(RPG.CHAPTERS)) {
+      const chHtml = RPG.CHAPTERS.map(function (ch) {
+        const doneInCh = appState.save.clearedIds.filter(function (id) {
+          return id >= ch.startId && id <= ch.endId;
+        }).length;
+        const totalInCh = ch.endId - ch.startId + 1;
+        const active = ch.id === appState.activeChapter;
+        const full = doneInCh >= totalInCh;
+        return `<button type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" class="chapter-pill${active ? ' is-active' : ''}${full ? ' is-full' : ''}" data-chapter-id="${ch.id}" title="${escapeHtml(ch.name)}"><span class="chapter-pill-top">${ch.id}卷 ${doneInCh}/${totalInCh}</span><span class="chapter-pill-sub">${escapeHtml(ch.name.slice(0, 4))}</span></button>`;
+      }).join('');
+      chapterTabsEl.innerHTML = chHtml;
+      const chBtns = chapterTabsEl.querySelectorAll('[data-chapter-id]');
+      for (let i = 0; i < chBtns.length; i += 1) {
+        chBtns[i].addEventListener('click', function () {
+          const cid = Number(this.getAttribute('data-chapter-id'));
+          appState.activeChapter = cid;
+          appState.activePhase = (cid - 1) * 4 + 1;
+          Sound.playTap();
+          renderCampus();
+        });
+      }
+    }
+
+    // 当前卷对应的 4 期分段切换胶囊
+    const phaseStart = (appState.activeChapter - 1) * 4 + 1;
+    const phaseEnd = phaseStart + 3;
+    if (appState.activePhase < phaseStart || appState.activePhase > phaseEnd) {
+      appState.activePhase = phaseStart;
+    }
+    const chapterPhases = RPG.PHASES.filter(function (p) {
+      return p.id >= phaseStart && p.id <= phaseEnd;
+    });
+    const phaseHtml = chapterPhases.map(function (p) {
       const active = p.id === appState.activePhase;
       const phaseLevels = allLevels.filter(function (lv) { return lv.phase === p.id; });
       const doneInPhase = phaseLevels.filter(function (lv) { return appState.save.clearedIds.includes(lv.id); }).length;
@@ -366,7 +604,7 @@
 
       const statusClass = cleared ? ' is-cleared' : (isCurrent ? ' is-current' : (unlocked ? '' : ' is-locked'));
       const btnHtml = !unlocked
-        ? `<button type="button" class="boss-card-btn is-locked rpg-touch" disabled>🔒 待解锁</button>`
+        ? '<button type="button" class="boss-card-btn is-locked rpg-touch" disabled>🔒 待解锁</button>'
         : `<button type="button" class="boss-card-btn${cleared ? ' is-replay' : ''} rpg-touch" data-start-level="${lv.id}">${cleared ? '重战刷星' : '⚔️ 讨伐'}</button>`;
 
       return [
@@ -615,6 +853,7 @@
             const isPerfect = appState.dungeonMistakes === 0;
             appState.save = Storage.recordDungeonClear(appState.save, d.id, isPerfect, d.rewardExp, d.rewardCoins);
             persist();
+            Telemetry.track('dungeon_clear', { dungeonId: d.id, isPerfect: isPerfect });
             renderTopBar();
             Sound.playBossDefeat(false);
             appState.dungeonFinished = true;
@@ -702,12 +941,12 @@
 
     // C. 毕业兑币 & 画框装扮坊
     byId('coin-disclaimer').textContent = Atlas.COIN_DISCLAIMER;
-    const isGrad = appState.save.clearedIds.length >= 20;
+    const isGrad = appState.save.clearedIds.length >= CORE_GRAD_ID;
     const availPts = Math.max(0, appState.save.exp - appState.save.exchangedPoints);
     const canExchange = isGrad && availPts >= Storage.POST_GRAD_COST_POINTS;
 
     byId('postgrad-exchange-box').innerHTML = [
-      `<div class="exchange-meta">${isGrad ? '🎓 已满 20 关毕业' : `当前已通关 ${appState.save.clearedIds.length}/20 关（满 20 关解锁）`} · 可用活跃分：<strong>${availPts}</strong></div>`,
+      `<div class="exchange-meta">${isGrad ? '🎓 已满核心 20 关毕业' : `当前已通关 ${appState.save.clearedIds.length}/${CORE_GRAD_ID} 关（满核心 20 关解锁）`} · 可用活跃分：<strong>${availPts}</strong></div>`,
       `<button type="button" class="soft-btn is-gold rpg-touch" id="btn-exchange-coins"${canExchange ? '' : ' disabled'}>每 100 活跃分试行换 10 枚虚拟金币</button>`
     ].join('');
 
@@ -757,8 +996,12 @@
         const fid = this.getAttribute('data-frame-id');
         try {
           const wasUnlocked = appState.save.unlockedFrames.includes(fid);
+          const frameDef = RPG.getFrameTheme(fid);
           appState.save = Storage.unlockOrEquipFrame(appState.save, fid);
           persist();
+          if (!wasUnlocked) {
+            Telemetry.track('frame_unlock', { frameId: fid, cost: frameDef.cost });
+          }
           Sound.playCoin();
           renderTopBar();
           renderRankTab();
@@ -774,19 +1017,33 @@
   // Tab 4: 证书档案
   // ---------------------------------------------------------------------------
 
+  function buildCertWallLevels(allLevels) {
+    const filter = appState.certWallFilter;
+    if (filter === 'cleared') {
+      const clearedSet = new Set(appState.save.clearedIds);
+      return allLevels.filter(function (lv) { return clearedSet.has(lv.id); });
+    }
+    const chId = filter === 'chapter' ? appState.activeChapter : Number(filter);
+    const ch = RPG.getChapterById ? RPG.getChapterById(chId) : null;
+    if (!ch) {
+      return allLevels.slice(0, 20);
+    }
+    return allLevels.filter(function (lv) { return lv.id >= ch.startId && lv.id <= ch.endId; });
+  }
+
   function renderProfileTab() {
     const clearedCount = appState.save.clearedIds.length;
-    const rank = RPG.getRankByClearedCount(clearedCount);
+    const rank = getDisplayRank(clearedCount);
     const frame = RPG.getFrameTheme(appState.save.equippedFrame);
     const totalStars = countTotalStars();
 
     byId('profile-summary-card').innerHTML = [
       '<div class="profile-hero-top">',
       `<div><div class="profile-rank-title">${escapeHtml(rank.rankFullTitle)}</div><div style="font-size:11.5px;color:var(--ink-muted);">当前画框：${escapeHtml(frame.name)}</div></div>`,
-      clearedCount >= 20 ? '<button type="button" class="soft-btn is-gold rpg-touch" id="btn-open-dean-wall">院长证</button>' : '',
+      clearedCount >= CORE_GRAD_ID ? '<button type="button" class="soft-btn is-gold rpg-touch" id="btn-open-dean-wall">院长证</button>' : '',
       '</div>',
       '<div class="profile-stats-grid">',
-      `<div class="pstat-box"><div class="pstat-num">${clearedCount}/20</div><div class="pstat-label">主线通关</div></div>`,
+      `<div class="pstat-box"><div class="pstat-num">${clearedCount}/${MAX_LEVEL}</div><div class="pstat-label">主线通关</div></div>`,
       `<div class="pstat-box"><div class="pstat-num">★ ${totalStars}</div><div class="pstat-label">总星数</div></div>`,
       `<div class="pstat-box"><div class="pstat-num">${appState.save.coins}</div><div class="pstat-label">虚拟金币</div></div>`,
       '</div>'
@@ -797,28 +1054,54 @@
       deanBtn.addEventListener('click', openDeanModal);
     }
 
-    byId('cert-wall-meta').textContent = `${clearedCount} / 20`;
-    const levels = RPG.getAllLevels();
-    byId('cert-wall-grid').innerHTML = levels.map(function (lv) {
-      const rec = appState.save.levelRecords[String(lv.id)];
-      const unlocked = appState.save.clearedIds.includes(lv.id);
-      if (!unlocked) {
-        return [
-          '<div class="cert-tile is-locked">',
-          `<div style="font-size:24px;opacity:0.45;">🔒</div>`,
-          `<div class="cert-tile-title">第 ${lv.id} 关</div>`,
-          `<div class="cert-tile-sub">${escapeHtml(lv.title)}</div>`,
-          '</div>'
-        ].join('');
+    byId('cert-wall-meta').textContent = `${clearedCount} / ${MAX_LEVEL}`;
+
+    const filterEl = byId('cert-wall-filter');
+    if (filterEl && Array.isArray(RPG.CHAPTERS)) {
+      const filters = [
+        { id: 'chapter', label: `当前第${appState.activeChapter}卷` },
+        { id: 'cleared', label: `全部已通 (${clearedCount})` }
+      ].concat(RPG.CHAPTERS.map(function (ch) {
+        return { id: String(ch.id), label: `${ch.id}卷` };
+      }));
+      filterEl.innerHTML = filters.map(function (f) {
+        const active = String(appState.certWallFilter) === f.id;
+        return `<button type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" class="cert-filter-pill${active ? ' is-active' : ''}" data-cert-filter="${escapeHtml(f.id)}">${escapeHtml(f.label)}</button>`;
+      }).join('');
+      const fBtns = filterEl.querySelectorAll('[data-cert-filter]');
+      for (let i = 0; i < fBtns.length; i += 1) {
+        fBtns[i].addEventListener('click', function () {
+          appState.certWallFilter = this.getAttribute('data-cert-filter');
+          Sound.playTap();
+          renderProfileTab();
+        });
       }
-      return [
-        `<button type="button" class="cert-tile is-unlocked rpg-touch" data-open-cert="${lv.id}" style="border-color:${frame.border};background:${frame.bg};">`,
-        RPG.renderBadgeSvg(lv.id, 44),
-        `<div class="cert-tile-title">第 ${lv.id} 关 · ${escapeHtml(lv.badgeName)}</div>`,
-        `<div class="cert-tile-sub"><span class="star-text">${renderStars(rec ? rec.stars : 1)}</span></div>`,
-        '</button>'
-      ].join('');
-    }).join('');
+    }
+
+    const levels = buildCertWallLevels(RPG.getAllLevels());
+    const gridHtml = levels.length === 0
+      ? '<p class="notice-strip" style="grid-column:1 / -1;text-align:center;">暂无已通关证书，先去美院闯关点亮第一枚徽章吧！</p>'
+      : levels.map(function (lv) {
+          const rec = appState.save.levelRecords[String(lv.id)];
+          const unlocked = appState.save.clearedIds.includes(lv.id);
+          if (!unlocked) {
+            return [
+              '<div class="cert-tile is-locked">',
+              '<div style="font-size:24px;opacity:0.45;">🔒</div>',
+              `<div class="cert-tile-title">第 ${lv.id} 关</div>`,
+              `<div class="cert-tile-sub">${escapeHtml(lv.title)}</div>`,
+              '</div>'
+            ].join('');
+          }
+          return [
+            `<button type="button" class="cert-tile is-unlocked rpg-touch" data-open-cert="${lv.id}" style="border-color:${frame.border};background:${frame.bg};">`,
+            RPG.renderBadgeSvg(lv.id, 44),
+            `<div class="cert-tile-title">第 ${lv.id} 关 · ${escapeHtml(lv.badgeName)}</div>`,
+            `<div class="cert-tile-sub"><span class="star-text">${renderStars(rec ? rec.stars : 1)}</span></div>`,
+            '</button>'
+          ].join('');
+        }).join('');
+    byId('cert-wall-grid').innerHTML = gridHtml;
 
     const certBtns = byId('cert-wall-grid').querySelectorAll('[data-open-cert]');
     for (let i = 0; i < certBtns.length; i += 1) {
@@ -828,7 +1111,13 @@
       });
     }
 
-    byId('rank-ladder-list').innerHTML = RPG.RANK_LADDER.map(function (item) {
+    const masterMilestones = Array.isArray(RPG.MASTER_RANK_LADDER)
+      ? RPG.MASTER_RANK_LADDER.filter(function (item) {
+          return item.clearedCount % 5 === 0 || item.clearedCount === clearedCount || item.clearedCount === MAX_LEVEL;
+        })
+      : [];
+    const ladderItems = RPG.RANK_LADDER.concat(masterMilestones);
+    byId('rank-ladder-list').innerHTML = ladderItems.map(function (item) {
       const reached = clearedCount >= item.clearedCount;
       const isCur = clearedCount === item.clearedCount;
       return [
@@ -873,6 +1162,14 @@
     appState.battleClearedThisRun = false;
     appState.battleWasAllLocked = false;
     appState.activePhase = lv.phase;
+    appState.activeChapter = RPG.getChapterByLevelId ? RPG.getChapterByLevelId(lv.id).id : Math.ceil(lv.id / 20);
+
+    const dailyInfo = LiveOps.getDailyChallenge(appState.save);
+    Telemetry.track('level_start', {
+      levelId: lv.id,
+      chapterId: appState.activeChapter,
+      isDailyChallenge: dailyInfo.levelId === lv.id
+    });
 
     const critFx = byId('battle-crit-fx');
     if (critFx) {
@@ -1066,6 +1363,7 @@
       shakeBossBar();
       appState.save = Storage.recordFailedAttempt(appState.save, lv.id);
       persist();
+      Telemetry.track('level_fail', { levelId: lv.id, wrongTries: appState.battleWrongTries });
       fb.className = 'battle-feedback-bubble is-block';
       fb.textContent = partialPrefix
         ? `${partialPrefix}${result.feedback}`
@@ -1092,9 +1390,33 @@
       appState.battleWrongTries,
       isReplay
     );
+    const dailyInfo = LiveOps.getDailyChallenge(appState.save);
+    let dailyBonusTriggered = false;
+    if (dailyInfo.levelId === lv.id && !dailyInfo.clearedToday) {
+      appState.save = Storage.recordDailyChallengeClear(
+        appState.save,
+        dailyInfo.todayKey,
+        dailyInfo.rewardCoins,
+        dailyInfo.rewardExp
+      );
+      dailyBonusTriggered = true;
+    }
     persist();
     const gainExp = appState.save.exp - prevExp;
     const gainCoins = appState.save.coins - prevCoins;
+    const latestRec = appState.save.levelRecords[String(lv.id)];
+    Telemetry.track('level_clear', {
+      levelId: lv.id,
+      clearedCount: appState.save.clearedIds.length,
+      stars: latestRec ? latestRec.stars : 1,
+      hintsUsed: appState.battleHintsUsed,
+      wrongTries: appState.battleWrongTries,
+      isReplay: isReplay,
+      dailyBonus: dailyBonusTriggered
+    });
+    if (dailyBonusTriggered) {
+      showToast(`⚡ 今日双倍挑战达成！额外 +${dailyInfo.rewardCoins}币 / +${dailyInfo.rewardExp}EXP`);
+    }
 
     appState.battleBossHp = 0;
     appState.battleBossMood = 'purified';
@@ -1109,7 +1431,7 @@
     fb.textContent = '💥 审美暴击 -100 HP！';
     byId('btn-battle-attack').disabled = true;
 
-    Sound.playBossDefeat(lv.id === 20);
+    Sound.playBossDefeat(lv.id === CORE_GRAD_ID || lv.id === MAX_LEVEL);
     if (appState.popTimer) {
       clearTimeout(appState.popTimer);
     }
@@ -1123,11 +1445,11 @@
   // ---------------------------------------------------------------------------
 
   function buildNextLevelHookHtml(levelId) {
-    if (levelId >= 20) {
+    if (levelId >= MAX_LEVEL) {
       return '';
     }
     const nextLv = RPG.getLevelById(levelId + 1);
-    const nextRank = RPG.getLevelTargetRank(nextLv.id);
+    const nextRank = getDisplayLevelTargetRank(nextLv.id);
     if (levelId === 1) {
       return [
         '<div class="cert-next-hook-card is-l1-hook">',
@@ -1143,7 +1465,22 @@
         '</div>'
       ].join('');
     }
-    const nextShort = nextRank.rankName.replace(/（.*）/, '');
+    if (levelId === CORE_GRAD_ID) {
+      return [
+        '<div class="cert-next-hook-card is-l1-hook">',
+        '<div class="cert-rankup-pill">🎉 恭喜毕业核心 20 关！已解锁大师九卷（21～200 关）</div>',
+        '<div class="cert-leap-strip"><span>虚拟院长</span><span class="leap-arrow">━━▶</span><strong>第2章 · 色彩进阶与光影法则</strong></div>',
+        '<div class="cert-next-preview">',
+        `<div class="cert-next-avatar">${RPG.renderMonsterSvg(21, 'idle', 42)}</div>`,
+        '<div class="cert-next-info">',
+        `<div class="cert-next-title">第 21 关 · ${escapeHtml(nextLv.title)}</div>`,
+        `<div class="cert-next-sub">前往运营补给还可领取老玩家开荒礼盒！</div>`,
+        '</div>',
+        '</div>',
+        '</div>'
+      ].join('');
+    }
+    const nextShort = formatShortRank(nextRank.rankName);
     return [
       '<div class="cert-next-hook-card">',
       `<div class="cert-rankup-pill">⚔️ 下一战晋升：${escapeHtml(nextRank.rankFullTitle)}</div>`,
@@ -1266,14 +1603,17 @@
 
     const nextBtn = byId('btn-cert-next');
     nextBtn.classList.remove('is-pulse-cta');
-    if (lv.id >= 20) {
-      nextBtn.textContent = '🎓 查看院长纪念证';
+    if (lv.id >= MAX_LEVEL) {
+      nextBtn.textContent = '🎓 查看总策展证';
+    } else if (lv.id === CORE_GRAD_ID) {
+      nextBtn.textContent = '🚀 启程第 21 关';
+      nextBtn.classList.add('is-pulse-cta');
     } else if (lv.id === 1) {
-      nextBtn.textContent = '🚀 闯第 2 关 · 升本科一！';
+      nextBtn.textContent = '🚀 第2关 · 升本科一';
       nextBtn.classList.add('is-pulse-cta');
     } else {
-      const nextShort = RPG.getLevelTargetRank(lv.id + 1).rankName.replace(/（.*）/, '');
-      nextBtn.textContent = `⚔️ 第 ${lv.id + 1} 关 · 升${nextShort}`;
+      const nextShort = formatShortRank(getDisplayLevelTargetRank(lv.id + 1).rankName);
+      nextBtn.textContent = `⚔️ 第${lv.id + 1}关 · ${nextShort.slice(0, 6)}`;
     }
 
     Sound.playCertPop();
@@ -1283,17 +1623,20 @@
   function openDeanModal() {
     const frame = RPG.getFrameTheme(appState.save.equippedFrame);
     const totalStars = countTotalStars();
+    const clearedCount = appState.save.clearedIds.length;
+    const isGrand = clearedCount >= MAX_LEVEL;
     const litCount = Atlas.computeLitNodeIds(appState.save).length;
+    const curRank = getDisplayRank(clearedCount);
     byId('dean-modal-body').innerHTML = [
       '<div class="cert-badge-wrap">',
-      RPG.renderBadgeSvg(20, 74),
-      '<div class="cert-code">THAA-RPG-DEAN-GRAD-20</div>',
-      '<h3 class="cert-main-title">虚拟院长 · 总策展纪念证</h3>',
-      `<div class="cert-rank-tag">虚拟清华大学美术学院 · 虚拟美术学教授暨虚拟院长</div>`,
+      RPG.renderBadgeSvg(isGrand ? MAX_LEVEL : CORE_GRAD_ID, 74),
+      `<div class="cert-code">${isGrand ? 'THAA-RPG-BIENNALE-200' : 'THAA-RPG-DEAN-GRAD-20'}</div>`,
+      `<h3 class="cert-main-title">${isGrand ? '双年总策展 · 大满贯纪念证' : '虚拟院长 · 总策展纪念证'}</h3>`,
+      `<div class="cert-rank-tag">${escapeHtml(curRank.rankFullTitle)}</div>`,
       '</div>',
       '<div class="cert-reward-row">',
-      `<span class="meta-chip is-sage">通关 20 / 20</span>`,
-      `<span class="meta-chip is-gold">总星 ★ ${totalStars} / 60</span>`,
+      `<span class="meta-chip is-sage">通关 ${clearedCount} / ${MAX_LEVEL}</span>`,
+      `<span class="meta-chip is-gold">总星 ★ ${totalStars} / ${MAX_STARS}</span>`,
       `<span class="meta-chip is-purple">星图 ${litCount} / 17</span>`,
       '</div>',
       `<p class="notice-strip" style="text-align:center;">已使用画框：<strong>${escapeHtml(frame.name)}</strong></p>`,
@@ -1408,6 +1751,7 @@
     setTimeout(function () {
       appState.save.gateOpened = true;
       persist();
+      Telemetry.track('gate_opened', { isReplay: appState.gateIsReplay });
       closeModal('modal-gate');
       if (shouldLaunchL1) {
         startBattle(1);
@@ -1416,6 +1760,139 @@
         renderCampus();
       }
     }, 520);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 分享海报弹窗 & 匿名数据看板弹窗
+  // ---------------------------------------------------------------------------
+
+  function setShareToast(msg, isError) {
+    const el = byId('share-status-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('is-err', Boolean(isError));
+  }
+
+  function grantShareBonusIfFirst(actionName) {
+    const wasRewarded = Boolean(appState.save.firstShareRewarded);
+    appState.save = Storage.recordShareReward(appState.save, SHARE_BONUS_COINS, SHARE_BONUS_EXP);
+    persist();
+    renderTopBar();
+    Telemetry.track('share_action', {
+      action: actionName,
+      mode: appState.shareMode,
+      levelId: appState.shareLevelId || 0
+    });
+    if (!wasRewarded) {
+      Sound.playCoin();
+      showToast(`🎁 首次分享奖励：+${SHARE_BONUS_COINS}币 / +${SHARE_BONUS_EXP}EXP`);
+      const hint = byId('share-reward-hint');
+      if (hint) {
+        hint.textContent = `已领取首次分享奖励（累计分享 ${appState.save.shareCount} 次）`;
+      }
+    }
+  }
+
+  function openShareModal(mode, levelId) {
+    const resolvedMode = mode || 'game';
+    const targetLevelId = levelId || (appState.inBattle ? appState.battleLevelId : getNextTargetLevelId());
+    const level = RPG.getLevelById(targetLevelId);
+    const clearedCount = appState.save.clearedIds.length;
+    const rank = getDisplayRank(clearedCount);
+    const rankTitle = formatShortRank(rank.rankName);
+
+    appState.shareMode = resolvedMode;
+    appState.shareLevelId = targetLevelId;
+    appState.shareInfo = Share.buildShareInfo({
+      mode: resolvedMode,
+      state: appState.save,
+      level: level,
+      rankTitle: rankTitle
+    });
+    appState.sharePosterUrl = Share.generatePosterDataUrl({
+      state: appState.save,
+      level: level,
+      rankTitle: rankTitle
+    });
+
+    const imgEl = byId('share-poster-img');
+    const fbEl = byId('share-poster-fallback');
+    if (appState.sharePosterUrl) {
+      imgEl.src = appState.sharePosterUrl;
+      imgEl.hidden = false;
+      fbEl.hidden = true;
+    } else {
+      imgEl.hidden = true;
+      fbEl.hidden = false;
+      fbEl.innerHTML = [
+        `<div class="share-fallback-rank">${escapeHtml(rank.rankFullTitle)}</div>`,
+        `<div class="share-fallback-score">${clearedCount} / ${MAX_LEVEL}</div>`,
+        `<div class="share-fallback-note">高光关卡：第 ${level.id} 关 · ${escapeHtml(level.title)}</div>`
+      ].join('');
+    }
+
+    const hintEl = byId('share-reward-hint');
+    if (hintEl) {
+      hintEl.textContent = appState.save.firstShareRewarded
+        ? `已领取首次分享奖励 · 累计分享 ${appState.save.shareCount} 次`
+        : `首次分享可领取 +${SHARE_BONUS_COINS} 虚拟金币 / +${SHARE_BONUS_EXP} 经验`;
+    }
+    byId('share-copy-preview').textContent = appState.shareInfo.copyText;
+    byId('btn-share-download').disabled = !appState.sharePosterUrl;
+    setShareToast('', false);
+
+    Telemetry.track('share_open', { mode: resolvedMode, levelId: targetLevelId });
+    openModal('modal-share');
+  }
+
+  function copyStringWithToast(text, onDone) {
+    if (root.navigator && root.navigator.clipboard && typeof root.navigator.clipboard.writeText === 'function') {
+      root.navigator.clipboard.writeText(text).then(function () {
+        onDone(true);
+      }).catch(function () {
+        onDone(copyTextFallback(text));
+      });
+      return;
+    }
+    onDone(copyTextFallback(text));
+  }
+
+  function renderAnalyticsModalBody(cloudState) {
+    const body = byId('analytics-modal-body');
+    if (!body) return;
+    const snap = Telemetry.getSnapshot();
+    body.innerHTML = Telemetry.renderAnalyticsPanelHtml(snap, cloudState || appState.analyticsCloud || snap.lastCloud);
+  }
+
+  function refreshAnalyticsCloud() {
+    Telemetry.fetchCloudCounts().then(function (res) {
+      appState.analyticsCloud = res;
+      if (!byId('modal-analytics').hidden) {
+        renderAnalyticsModalBody(res);
+      }
+    }).catch(function (err) {
+      showToast(`云端统计刷新失败：${err.message || err}`);
+    });
+  }
+
+  function openAnalyticsModal() {
+    Telemetry.track('analytics_open', { clearedCount: appState.save.clearedIds.length });
+    renderAnalyticsModalBody(appState.analyticsCloud);
+    openModal('modal-analytics');
+    refreshAnalyticsCloud();
+  }
+
+  function renderChallengeBanner() {
+    const banner = byId('challenge-banner');
+    if (!banner) return;
+    const cid = appState.incomingChallengeId;
+    if (!cid) {
+      banner.hidden = true;
+      return;
+    }
+    const lv = RPG.getLevelById(cid);
+    byId('challenge-banner-text').textContent = `⚔️ 好友战书：邀请你直接挑战第 ${lv.id} 关「${lv.title}」`;
+    banner.hidden = false;
   }
 
   // ---------------------------------------------------------------------------
@@ -1465,6 +1942,35 @@
       openModal('modal-disclaimer');
     });
 
+    byId('btn-open-share').addEventListener('click', function () {
+      Sound.playTap();
+      openShareModal(appState.inBattle ? 'level' : 'game', appState.inBattle ? appState.battleLevelId : getNextTargetLevelId());
+    });
+
+    byId('btn-open-analytics').addEventListener('click', function () {
+      Sound.playTap();
+      openAnalyticsModal();
+    });
+
+    const chAcceptBtn = byId('btn-challenge-accept');
+    if (chAcceptBtn) {
+      chAcceptBtn.addEventListener('click', function () {
+        const cid = appState.incomingChallengeId;
+        if (!cid) return;
+        appState.incomingChallengeId = null;
+        renderChallengeBanner();
+        Sound.playTap();
+        startBattle(cid);
+      });
+    }
+    const chDismissBtn = byId('btn-challenge-dismiss');
+    if (chDismissBtn) {
+      chDismissBtn.addEventListener('click', function () {
+        appState.incomingChallengeId = null;
+        renderChallengeBanner();
+      });
+    }
+
     // 底部 4 栏导航
     const navBtns = document.querySelectorAll('[data-nav-tab]');
     for (let i = 0; i < navBtns.length; i += 1) {
@@ -1513,6 +2019,10 @@
       magicSlider.addEventListener('input', function () {
         stopGateSweepAnim();
         Sound.playSliderTick();
+        if (!appState.gateMagicDragTracked) {
+          appState.gateMagicDragTracked = true;
+          Telemetry.track('gate_slider_drag', { pct: Number(magicSlider.value) });
+        }
         renderGateMagicFrame(Number(magicSlider.value), false, true);
       });
     }
@@ -1565,13 +2075,106 @@
       closeModal('modal-cert');
       startBattle(appState.certLevelId);
     });
+    byId('btn-cert-share').addEventListener('click', function () {
+      Sound.playTap();
+      openShareModal('challenge', appState.certLevelId);
+    });
     byId('btn-cert-next').addEventListener('click', function () {
       closeModal('modal-cert');
-      if (appState.certLevelId >= 20) {
+      if (appState.certLevelId >= MAX_LEVEL) {
         openDeanModal();
       } else {
         startBattle(appState.certLevelId + 1);
       }
+    });
+
+    // 分享弹窗
+    byId('btn-share-close').addEventListener('click', function () {
+      closeModal('modal-share');
+    });
+    byId('btn-share-copy').addEventListener('click', function () {
+      const info = appState.shareInfo;
+      if (!info) return;
+      copyStringWithToast(info.copyText, function (ok) {
+        if (ok) {
+          grantShareBonusIfFirst('copy_link');
+          setShareToast('已复制分享文案与链接', false);
+        } else {
+          setShareToast('复制失败，请手动长按上方文案复制', true);
+        }
+      });
+    });
+    byId('btn-share-challenge').addEventListener('click', function () {
+      const lid = appState.shareLevelId || getNextTargetLevelId();
+      const lv = RPG.getLevelById(lid);
+      const rankTitle = formatShortRank(getDisplayRank(appState.save.clearedIds.length).rankName);
+      const challengeInfo = Share.buildShareInfo({
+        mode: 'challenge',
+        state: appState.save,
+        level: lv,
+        rankTitle: rankTitle
+      });
+      byId('share-copy-preview').textContent = challengeInfo.copyText;
+      copyStringWithToast(challengeInfo.copyText, function (ok) {
+        if (ok) {
+          grantShareBonusIfFirst('challenge_link');
+          setShareToast(`已复制第 ${lid} 关挑战链接`, false);
+        } else {
+          setShareToast('复制挑战链接失败，请手动复制', true);
+        }
+      });
+    });
+    byId('btn-share-native').addEventListener('click', function () {
+      if (!appState.shareInfo) return;
+      Share.shareNative(appState.shareInfo).then(function (res) {
+        if (res && res.ok) {
+          grantShareBonusIfFirst(res.method || 'native');
+          setShareToast(res.message || '分享成功', false);
+        } else if (res && res.cancelled) {
+          setShareToast('已取消分享', false);
+        } else {
+          setShareToast((res && res.message) || '当前环境不支持系统分享', true);
+        }
+      }).catch(function (err) {
+        setShareToast(`分享异常：${err.message || err}`, true);
+      });
+    });
+    byId('btn-share-download').addEventListener('click', function () {
+      if (!appState.sharePosterUrl) {
+        setShareToast('当前环境不支持生成 PNG 海报，请使用复制链接', true);
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = appState.sharePosterUrl;
+      a.download = `tsinghua-art-quest-poster-l${appState.shareLevelId || 1}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      grantShareBonusIfFirst('download_poster');
+      setShareToast('已触发海报 PNG 下载', false);
+    });
+
+    // 数据看板弹窗
+    byId('btn-analytics-close').addEventListener('click', function () {
+      closeModal('modal-analytics');
+    });
+    byId('btn-analytics-refresh').addEventListener('click', function () {
+      Sound.playTap();
+      refreshAnalyticsCloud();
+      showToast('正在刷新云端匿名计数…');
+    });
+    byId('btn-analytics-export').addEventListener('click', function () {
+      const json = Telemetry.exportJson();
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'tsinghua-art-quest-telemetry.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      showToast('已导出匿名统计 JSON');
     });
 
     // 院长证弹窗
@@ -1684,12 +2287,33 @@
 
   function init() {
     Sound.setEnabled(Boolean(appState.save.soundEnabled));
-    appState.activePhase = RPG.getLevelById(getNextTargetLevelId()).phase;
+    const nextId = getNextTargetLevelId();
+    const nextLv = RPG.getLevelById(nextId);
+    appState.activePhase = nextLv.phase;
+    appState.activeChapter = RPG.getChapterByLevelId ? RPG.getChapterByLevelId(nextId).id : Math.ceil(nextId / 20);
+
+    Telemetry.initSession({
+      app: 'tsinghua-art-quest-rpg',
+      clearedCount: appState.save.clearedIds.length
+    });
+
+    const incoming = Share.parseIncomingUrl(root.location ? root.location.search : '');
+    if (incoming && incoming.challengeLevelId) {
+      appState.incomingChallengeId = incoming.challengeLevelId;
+      Telemetry.track('challenge_arrival', {
+        levelId: incoming.challengeLevelId,
+        from: incoming.from || 'link'
+      });
+    }
+
     bindGlobalEvents();
+    renderChallengeBanner();
     renderTopBar();
     switchTab('campus');
 
-    if (!appState.save.gateOpened) {
+    if (incoming && incoming.challengeLevelId) {
+      showToast(`⚔️ 收到第 ${incoming.challengeLevelId} 关好友战书！点击顶部横幅即可迎战`);
+    } else if (!appState.save.gateOpened) {
       openGateModal(false);
     }
   }

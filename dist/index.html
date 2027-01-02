@@ -4,20 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#F3EFE8" />
-  <meta name="description" content="零外部依赖、手机竖屏莫兰迪画室风美育闯关 RPG：从虚拟清华美院大门破冰调色启程，打怪升级至虚拟院长。" />
+  <meta name="description" content="零外部依赖、手机竖屏莫兰迪画室风 200 关美育闯关 RPG：前 20 关核心学院升至虚拟院长，21～200 关大师十卷直抵双年总策展。" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2353455F'/%3E%3Crect x='14' y='18' width='36' height='32' rx='4' fill='%23EFEAE1'/%3E%3Crect x='22' y='26' width='20' height='24' rx='2' fill='%238C5B53'/%3E%3Crect x='10' y='13' width='44' height='7' rx='2' fill='%23C5A675'/%3E%3Ccircle cx='32' cy='38' r='4' fill='%23F6E3BC'/%3E%3C/svg%3E" />
-  <title>我的清华美术学院闯关学习 · 打怪升级莫兰迪画室版</title>
+  <title>我的清华美术学院闯关学习 · 200关莫兰迪画室版</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
   <div class="rpg-shell">
-    <!-- 顶部超紧凑常驻 RPG 状态栏（≤58px） -->
+    <!-- 顶部超紧凑常驻 RPG 状态栏（≤58px，适配 390px 竖屏零换行） -->
     <header class="rpg-topbar" role="banner">
       <div class="topbar-left">
         <span class="rank-pill" id="hud-rank-badge">小白</span>
-        <span class="streak-pill" id="hud-streak-pill" hidden>🔥 1</span>
+        <span class="streak-pill" id="hud-streak-pill" hidden>🔥1</span>
         <div class="exp-mini" aria-label="经验进度">
           <div class="exp-mini-text" id="hud-exp-text">EXP 0</div>
           <div class="exp-mini-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -26,7 +26,19 @@
         </div>
       </div>
       <div class="topbar-right">
-        <span class="coin-pill" id="hud-coins" aria-label="虚拟游戏金币">🪙 0</span>
+        <span class="coin-pill" id="hud-coins" aria-label="虚拟游戏金币">🪙0</span>
+        <button
+          type="button"
+          class="topbar-chip-btn rpg-touch"
+          id="btn-open-share"
+          aria-label="打开分享海报"
+        >分享</button>
+        <button
+          type="button"
+          class="topbar-chip-btn rpg-touch"
+          id="btn-open-analytics"
+          aria-label="查看匿名数据看板"
+        >数据</button>
         <button
           type="button"
           class="icon-btn rpg-touch"
@@ -44,6 +56,15 @@
       </div>
     </header>
 
+    <!-- 好友挑战直达横幅（通过 ?challenge=<id> 进入时显示） -->
+    <div class="challenge-banner" id="challenge-banner" role="status" hidden>
+      <div class="challenge-banner-text" id="challenge-banner-text">收到好友战书！</div>
+      <div class="challenge-banner-actions">
+        <button type="button" class="soft-btn is-primary rpg-touch" id="btn-challenge-accept">立即迎战</button>
+        <button type="button" class="ghost-mini-btn rpg-touch" id="btn-challenge-dismiss" aria-label="关闭挑战提示">×</button>
+      </div>
+    </div>
+
     <!-- 主大厅视图（4 大底部导航标签页） -->
     <main class="rpg-main" id="view-hub">
       <!-- Tab 1: 美院闯关 -->
@@ -52,10 +73,10 @@
           <div class="hero-brand-bar">
             <div class="hero-brand-titles">
               <div class="hero-brand-title">我的清华美院闯关</div>
-              <div class="hero-brand-sub">打怪升级 · 莫兰迪画室版</div>
+              <div class="hero-brand-sub">前20关核心学院 → 21～200关大师十卷</div>
             </div>
             <button type="button" class="hero-replay-pill rpg-touch" id="btn-hero-replay-gate" aria-label="重看美院推门仪式">
-              🚪 推门仪式
+              🚪 推门
             </button>
           </div>
           <div class="gate-svg-frame" id="campus-gate-hero"></div>
@@ -69,8 +90,17 @@
           </div>
         </div>
 
+        <!-- 运营补给卡片：签到 / 今日双倍 / 老玩家礼盒 / 十卷里程碑 -->
+        <section class="card liveops-card" id="liveops-card" aria-label="画室运营补给"></section>
+
         <div class="spotlight-boss-card" id="campus-spotlight-card" aria-label="当前主战关卡聚光灯"></div>
-        <div class="phase-segment" id="phase-tabs" role="tablist" aria-label="选择闯关期数"></div>
+
+        <!-- 十卷章节横滑导航 -->
+        <div class="chapter-tabs-wrap" aria-label="选择闯关章节">
+          <div class="chapter-tabs" id="chapter-tabs" role="tablist" aria-label="十卷章节切换"></div>
+        </div>
+
+        <div class="phase-segment" id="phase-tabs" role="tablist" aria-label="选择本卷期数"></div>
         <div class="level-list" id="level-list" aria-label="本阶段关卡怪兽列表"></div>
       </section>
 
@@ -132,7 +162,7 @@
         <div class="card">
           <div class="card-head-row">
             <h2 class="section-title">毕业兑币与证书画框</h2>
-            <span class="meta-chip is-rose">虚拟装扮</span>
+            <span class="meta-chip is-rose">5 款装扮</span>
           </div>
           <p class="notice-strip" id="coin-disclaimer"></p>
           <div class="exchange-box" id="postgrad-exchange-box"></div>
@@ -147,17 +177,18 @@
 
         <div class="card">
           <div class="card-head-row">
-            <h2 class="section-title">20 张原创虚拟证书墙</h2>
-            <span class="meta-chip is-gold" id="cert-wall-meta">0 / 20</span>
+            <h2 class="section-title">200 张原创虚拟证书墙</h2>
+            <span class="meta-chip is-gold" id="cert-wall-meta">0 / 200</span>
           </div>
+          <div class="cert-wall-filter" id="cert-wall-filter" role="tablist" aria-label="筛选证书卷目"></div>
           <div class="cert-wall-grid" id="cert-wall-grid"></div>
         </div>
 
         <div class="card">
           <details class="studio-details" open>
             <summary class="studio-summary">
-              <span>21 阶虚拟成长阶梯</span>
-              <span class="meta-chip is-purple">小白 → 院长</span>
+              <span>虚拟成长阶梯（200关全览）</span>
+              <span class="meta-chip is-purple">小白 → 院长 → 总策</span>
             </summary>
             <div class="rank-ladder-list" id="rank-ladder-list"></div>
           </details>
@@ -273,13 +304,13 @@
         <div class="gate-steps-strip" aria-label="三步明明白白学审美">
           <div class="gate-step-card"><strong>① 15秒破障</strong><span>动手调色取景</span></div>
           <div class="gate-step-card"><strong>② 前后对比</strong><span>秒懂视觉原理</span></div>
-          <div class="gate-step-card"><strong>③ 连闯晋级</strong><span>修四维升院长</span></div>
+          <div class="gate-step-card"><strong>③ 十卷晋级</strong><span>200关升总策</span></div>
         </div>
         <button type="button" class="primary-cta gate-enter-btn is-shimmer rpg-touch" id="btn-gate-enter">
           🚪 推门直接开闯第 1 关（15秒破冰）
         </button>
         <button type="button" class="gate-hub-link rpg-touch" id="btn-gate-hub">
-          先看看美院 20 关全局地图 →
+          先看看美院 200 关十卷地图 →
         </button>
       </div>
     </div>
@@ -312,8 +343,9 @@
         <button type="button" class="modal-close-x rpg-touch" id="btn-cert-close" aria-label="关闭证书">×</button>
         <div class="cert-milestone-banner" id="cert-milestone-banner"></div>
         <div class="cert-modal-body" id="cert-modal-body"></div>
-        <div class="cert-btn-row">
+        <div class="cert-btn-row has-share">
           <button type="button" class="soft-btn rpg-touch" id="btn-cert-replay">重玩刷星</button>
+          <button type="button" class="soft-btn is-gold rpg-touch" id="btn-cert-share">考考好友</button>
           <button type="button" class="primary-cta rpg-touch" id="btn-cert-next">下一关</button>
         </div>
       </div>
@@ -342,18 +374,61 @@
       </div>
     </div>
 
+    <!-- 弹窗 7：莫兰迪分享海报与好友挑战 -->
+    <div class="modal-backdrop" id="modal-share" role="dialog" aria-modal="true" aria-labelledby="share-title" hidden>
+      <div class="modal-card share-modal-card">
+        <div class="modal-head">
+          <h2 class="modal-title" id="share-title">分享审美战报</h2>
+          <button type="button" class="modal-close-x rpg-touch" id="btn-share-close" aria-label="关闭分享弹窗">×</button>
+        </div>
+        <div class="share-reward-hint" id="share-reward-hint">首次分享可领取 +30 虚拟金币 / +50 经验</div>
+        <div class="share-poster-frame">
+          <img id="share-poster-img" class="share-poster-img" alt="莫兰迪美育战报海报预览" hidden />
+          <div id="share-poster-fallback" class="share-fallback-card" hidden></div>
+        </div>
+        <p class="share-copy-preview" id="share-copy-preview"></p>
+        <div class="share-btn-grid">
+          <button type="button" class="soft-btn rpg-touch" id="btn-share-copy">📋 复制链接</button>
+          <button type="button" class="soft-btn is-gold rpg-touch" id="btn-share-challenge">⚔️ 考考好友</button>
+          <button type="button" class="soft-btn is-primary rpg-touch" id="btn-share-native">📤 系统分享</button>
+          <button type="button" class="soft-btn rpg-touch" id="btn-share-download">💾 下载海报</button>
+        </div>
+        <p class="inline-toast" id="share-status-toast" aria-live="polite"></p>
+      </div>
+    </div>
+
+    <!-- 弹窗 8：匿名数据统计看板（Abacus + 本机离线） -->
+    <div class="modal-backdrop" id="modal-analytics" role="dialog" aria-modal="true" aria-labelledby="analytics-title" hidden>
+      <div class="modal-card analytics-modal-card">
+        <div class="modal-head">
+          <h2 class="modal-title" id="analytics-title">匿名美育数据看板</h2>
+          <button type="button" class="modal-close-x rpg-touch" id="btn-analytics-close" aria-label="关闭数据看板">×</button>
+        </div>
+        <p class="notice-strip">声明：以下统计仅记录匿名数字计数与本机事件流，不采集姓名、邮箱、手机号或任何个人身份隐私；离线或本地文件打开时自动降级展示本机统计。</p>
+        <div class="analytics-actions">
+          <button type="button" class="soft-btn is-primary rpg-touch" id="btn-analytics-refresh">🔄 刷新云端</button>
+          <button type="button" class="soft-btn rpg-touch" id="btn-analytics-export">💾 导出 JSON</button>
+        </div>
+        <div id="analytics-modal-body" class="analytics-modal-body"></div>
+      </div>
+    </div>
+
     <!-- 轻量反馈提示条 -->
     <div class="rpg-toast" id="rpg-toast" role="status" aria-live="polite" hidden></div>
   </div>
 
-  <!-- 严格按依赖顺序加载 8 个相对路径脚本（无 module、无 CDN、兼容 Finder 双击） -->
+  <!-- 严格按依赖顺序加载 12 个相对路径脚本（无 module、无 CDN、兼容 Finder 双击） -->
   <script src="js/core-contract.js"></script>
   <script src="js/sound-fx.js"></script>
   <script src="js/levels-1-10.js"></script>
   <script src="js/levels-11-20.js"></script>
+  <script src="js/levels-21-80.js"></script>
+  <script src="js/levels-81-140.js"></script>
+  <script src="js/levels-141-200.js"></script>
   <script src="js/battle-stage.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/atlas-dungeons-rank.js"></script>
+  <script src="js/telemetry-ops.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

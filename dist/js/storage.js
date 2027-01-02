@@ -7,7 +7,9 @@
   const EXPORT_APP_ID = 'tsinghua-art-quest-rpg';
   const SCHEMA_VERSION = 1;
   const MIN_LEVEL_ID = 1;
-  const MAX_LEVEL_ID = 20;
+  const MAX_LEVEL_ID = 200;
+  const CORE_GRAD_LEVEL_ID = 20;
+  const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
   const POST_GRAD_COST_POINTS = 100;
   const POST_GRAD_REWARD_COINS = 10;
 
@@ -81,6 +83,12 @@
       bestStreak: 0,
       lastPlayedLevelId: 1,
       soundEnabled: true,
+      checkInDates: [],
+      dailyChallengeClears: [],
+      shareCount: 0,
+      firstShareRewarded: false,
+      veteranGiftClaimed: false,
+      claimedMilestoneIds: [],
       updatedAt: ''
     };
   }
@@ -264,6 +272,82 @@
     return result;
   }
 
+  function normalizeDateKeyList(rawList, fieldName, strict) {
+    if (rawList === undefined) {
+      return [];
+    }
+    if (!Array.isArray(rawList)) {
+      if (strict) {
+        throw new Error(`存档字段 "${fieldName}" 必须为数组`);
+      }
+      return [];
+    }
+    const seen = new Set();
+    for (let i = 0; i < rawList.length; i += 1) {
+      const item = rawList[i];
+      const valid = typeof item === 'string' && DATE_KEY_PATTERN.test(item.trim());
+      if (!valid) {
+        if (strict) {
+          throw new Error(`存档字段 "${fieldName}" 包含非法日期键（期望 YYYY-MM-DD）：${String(item)}`);
+        }
+        continue;
+      }
+      seen.add(item.trim());
+    }
+    return Array.from(seen).sort();
+  }
+
+  function normalizeMilestoneIds(rawList, strict) {
+    if (rawList === undefined) {
+      return [];
+    }
+    if (!Array.isArray(rawList)) {
+      if (strict) {
+        throw new Error('存档字段 "claimedMilestoneIds" 必须为数组');
+      }
+      return [];
+    }
+    const seen = new Set();
+    const result = [];
+    for (let i = 0; i < rawList.length; i += 1) {
+      const rawItem = rawList[i];
+      const validType = (typeof rawItem === 'string' && rawItem.trim().length > 0) ||
+        (typeof rawItem === 'number' && Number.isInteger(rawItem) && rawItem >= 0);
+      if (!validType) {
+        if (strict) {
+          throw new Error(`存档字段 "claimedMilestoneIds" 包含非法里程碑 ID：${String(rawItem)}`);
+        }
+        continue;
+      }
+      const key = String(rawItem).trim();
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push(key);
+      }
+    }
+    return result;
+  }
+
+  function assertValidDateKey(dateKey) {
+    if (typeof dateKey !== 'string' || !DATE_KEY_PATTERN.test(dateKey.trim())) {
+      throw new Error(`日期键无效：${String(dateKey)}（须为 YYYY-MM-DD）`);
+    }
+    return dateKey.trim();
+  }
+
+  function isCoreChapterCleared(clearedIds) {
+    if (clearedIds.length < CORE_GRAD_LEVEL_ID) {
+      return false;
+    }
+    const clearedSet = new Set(clearedIds);
+    for (let id = MIN_LEVEL_ID; id <= CORE_GRAD_LEVEL_ID; id += 1) {
+      if (!clearedSet.has(id)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   function validateAndNormalizeState(raw, options) {
     const strict = Boolean(options && options.strict);
     if (!isPlainObject(raw)) {
@@ -278,6 +362,9 @@
     const dungeonRecords = normalizeDungeonRecords(raw.dungeonRecords, strict);
     const claimedQuestIds = normalizeStringList(raw.claimedQuestIds, 'claimedQuestIds', strict);
     const unlockedFrames = normalizeStringList(raw.unlockedFrames, 'unlockedFrames', strict, DEFAULT_FRAME_ID);
+    const checkInDates = normalizeDateKeyList(raw.checkInDates, 'checkInDates', strict);
+    const dailyChallengeClears = normalizeDateKeyList(raw.dailyChallengeClears, 'dailyChallengeClears', strict);
+    const claimedMilestoneIds = normalizeMilestoneIds(raw.claimedMilestoneIds, strict);
 
     const equippedRaw = typeof raw.equippedFrame === 'string' ? raw.equippedFrame.trim() : DEFAULT_FRAME_ID;
     const equippedFrame = unlockedFrames.includes(equippedRaw) ? equippedRaw : DEFAULT_FRAME_ID;
@@ -291,7 +378,11 @@
     const clampedHighest = Number.isFinite(highestRaw)
       ? Math.max(MIN_LEVEL_ID, Math.min(MAX_LEVEL_ID, Math.floor(highestRaw)))
       : 1;
-    const highestUnlocked = Math.max(clampedHighest, minUnlocked);
+    let highestUnlocked = Math.max(clampedHighest, minUnlocked);
+    // 兼容旧版 20 关通关存档：自动解锁第 21 关开启第二章
+    if (isCoreChapterCleared(clearedIds) && highestUnlocked < CORE_GRAD_LEVEL_ID + 1) {
+      highestUnlocked = CORE_GRAD_LEVEL_ID + 1;
+    }
 
     const lastPlayedRaw = raw.lastPlayedLevelId === undefined ? 1 : readLevelId(raw.lastPlayedLevelId, strict);
     const lastPlayedLevelId = lastPlayedRaw !== null ? lastPlayedRaw : 1;
@@ -315,6 +406,12 @@
       bestStreak: readNonNegativeInt(raw.bestStreak, 'bestStreak', false),
       lastPlayedLevelId: lastPlayedLevelId,
       soundEnabled: raw.soundEnabled === undefined ? true : Boolean(raw.soundEnabled),
+      checkInDates: checkInDates,
+      dailyChallengeClears: dailyChallengeClears,
+      shareCount: raw.shareCount === undefined ? 0 : readNonNegativeInt(raw.shareCount, 'shareCount', strict),
+      firstShareRewarded: Boolean(raw.firstShareRewarded),
+      veteranGiftClaimed: Boolean(raw.veteranGiftClaimed),
+      claimedMilestoneIds: claimedMilestoneIds,
       updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : ''
     };
   }
@@ -571,8 +668,8 @@
 
   function exchangePostGradCoins(state, availableActivityPoints) {
     const next = cloneState(state);
-    if (next.clearedIds.length < MAX_LEVEL_ID) {
-      throw new Error(`尚未完成全部 ${MAX_LEVEL_ID} 关毕业（当前已通关 ${next.clearedIds.length} 关），毕业后方可试行兑换虚拟游戏金币`);
+    if (next.clearedIds.length < CORE_GRAD_LEVEL_ID) {
+      throw new Error(`尚未完成核心 ${CORE_GRAD_LEVEL_ID} 关毕业（当前已通关 ${next.clearedIds.length} 关），毕业后方可试行兑换虚拟游戏金币`);
     }
 
     const poolRaw = availableActivityPoints === undefined
@@ -588,6 +685,97 @@
 
     next.exchangedPoints += POST_GRAD_COST_POINTS;
     next.coins += POST_GRAD_REWARD_COINS;
+    next.updatedAt = nowIso();
+    return next;
+  }
+
+  function claimDailyCheckIn(state, dateKey, rewardCoins, rewardExp) {
+    const key = assertValidDateKey(dateKey);
+    const coins = readNonNegativeInt(rewardCoins === undefined ? 0 : rewardCoins, 'rewardCoins', true);
+    const exp = readNonNegativeInt(rewardExp === undefined ? 0 : rewardExp, 'rewardExp', true);
+    const next = cloneState(state);
+    if (next.checkInDates.includes(key)) {
+      throw new Error(`日期 ${key} 已签到，请勿重复领取`);
+    }
+    next.checkInDates.push(key);
+    next.checkInDates.sort();
+    next.coins += coins;
+    next.exp += exp;
+    next.updatedAt = nowIso();
+    return next;
+  }
+
+  function recordDailyChallengeClear(state, dateKey, rewardCoins, rewardExp) {
+    const key = assertValidDateKey(dateKey);
+    const coins = readNonNegativeInt(rewardCoins === undefined ? 0 : rewardCoins, 'rewardCoins', true);
+    const exp = readNonNegativeInt(rewardExp === undefined ? 0 : rewardExp, 'rewardExp', true);
+    const next = cloneState(state);
+    if (next.dailyChallengeClears.includes(key)) {
+      throw new Error(`日期 ${key} 的每日挑战已领取奖励，请勿重复记录`);
+    }
+    next.dailyChallengeClears.push(key);
+    next.dailyChallengeClears.sort();
+    next.coins += coins;
+    next.exp += exp;
+    next.updatedAt = nowIso();
+    return next;
+  }
+
+  function recordShareReward(state, bonusCoins, bonusExp) {
+    const coins = readNonNegativeInt(bonusCoins === undefined ? 0 : bonusCoins, 'bonusCoins', true);
+    const exp = readNonNegativeInt(bonusExp === undefined ? 0 : bonusExp, 'bonusExp', true);
+    const next = cloneState(state);
+    next.shareCount += 1;
+    // 首次分享发放奖励，后续分享仍累计 shareCount 防止刷币
+    if (!next.firstShareRewarded) {
+      next.firstShareRewarded = true;
+      next.coins += coins;
+      next.exp += exp;
+    }
+    next.updatedAt = nowIso();
+    return next;
+  }
+
+  function claimVeteranGift(state, bonusCoins, bonusExp) {
+    const coins = readNonNegativeInt(bonusCoins === undefined ? 0 : bonusCoins, 'bonusCoins', true);
+    const exp = readNonNegativeInt(bonusExp === undefined ? 0 : bonusExp, 'bonusExp', true);
+    const next = cloneState(state);
+    if (next.clearedIds.length < CORE_GRAD_LEVEL_ID) {
+      throw new Error(`需通关至少 ${CORE_GRAD_LEVEL_ID} 关方可领取老玩家开荒礼盒（当前已通关 ${next.clearedIds.length} 关）`);
+    }
+    if (next.veteranGiftClaimed) {
+      throw new Error('老玩家开荒礼盒已领取，请勿重复领取');
+    }
+    next.veteranGiftClaimed = true;
+    next.coins += coins;
+    next.exp += exp;
+    next.updatedAt = nowIso();
+    return next;
+  }
+
+  function claimMilestoneReward(state, milestoneId, requiredCleared, rewardCoins, rewardExp) {
+    const validId = (typeof milestoneId === 'string' && milestoneId.trim().length > 0) ||
+      (typeof milestoneId === 'number' && Number.isInteger(milestoneId) && milestoneId >= 0);
+    if (!validId) {
+      throw new Error(`里程碑 ID 无效：${String(milestoneId)}`);
+    }
+    const id = String(milestoneId).trim();
+    const required = readNonNegativeInt(requiredCleared, 'requiredCleared', true);
+    if (required < 1) {
+      throw new Error(`里程碑通关数门槛必须至少为 1（当前 ${required}）`);
+    }
+    const coins = readNonNegativeInt(rewardCoins === undefined ? 0 : rewardCoins, 'rewardCoins', true);
+    const exp = readNonNegativeInt(rewardExp === undefined ? 0 : rewardExp, 'rewardExp', true);
+    const next = cloneState(state);
+    if (next.clearedIds.length < required) {
+      throw new Error(`尚未达成里程碑「${id}」（需通关 ${required} 关，当前已通关 ${next.clearedIds.length} 关）`);
+    }
+    if (next.claimedMilestoneIds.includes(id)) {
+      throw new Error(`里程碑「${id}」奖励已领取，请勿重复领取`);
+    }
+    next.claimedMilestoneIds.push(id);
+    next.coins += coins;
+    next.exp += exp;
     next.updatedAt = nowIso();
     return next;
   }
@@ -632,6 +820,9 @@
     STORAGE_KEY: STORAGE_KEY,
     EXPORT_APP_ID: EXPORT_APP_ID,
     SCHEMA_VERSION: SCHEMA_VERSION,
+    MIN_LEVEL_ID: MIN_LEVEL_ID,
+    MAX_LEVEL_ID: MAX_LEVEL_ID,
+    CORE_GRAD_LEVEL_ID: CORE_GRAD_LEVEL_ID,
     POST_GRAD_COST_POINTS: POST_GRAD_COST_POINTS,
     POST_GRAD_REWARD_COINS: POST_GRAD_REWARD_COINS,
     REWARDS: REWARDS,
@@ -648,6 +839,11 @@
     claimQuestReward: claimQuestReward,
     unlockOrEquipFrame: unlockOrEquipFrame,
     exchangePostGradCoins: exchangePostGradCoins,
+    claimDailyCheckIn: claimDailyCheckIn,
+    recordDailyChallengeClear: recordDailyChallengeClear,
+    recordShareReward: recordShareReward,
+    claimVeteranGift: claimVeteranGift,
+    claimMilestoneReward: claimMilestoneReward,
     exportSaveJson: exportSaveJson,
     importSaveJson: importSaveJson
   });
